@@ -93,7 +93,7 @@ spec:
           livenessProbe:
             timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
             httpGet:
-              path: {{ .Values.probe.path }}
+              path: {{ .Values.probe.livenessPath | default .Values.probe.path }}
               port: {{ if .Values.monitoring.enabled }}metrics{{ else }}{{ .Values.probe.port }}{{ end }}
             periodSeconds: 15
             failureThreshold: 3
