@@ -25,10 +25,10 @@ service:
 resources:
   requests:
     cpu: 250m
-    memory: 234Mi
+    memory: 240Mi
   limits:
     cpu: "1"
-    memory: 256Mi
+    memory: 288Mi
 
 probe:
   timeoutSeconds: 5
@@ -51,7 +51,9 @@ config:
   ROUTINE_BASE_URL: "http://routine-service:8080"
   # application.yaml 기본값(3008)이 아니라 컨테이너 내부 포트 8080으로 강제 (compose.yaml과 동일)
   REPORT_PORT: "8080"
-  # compose.ec2.yaml의 JVM 튜닝(x-jvm-environment)을 그대로 적용 — 없으면 256Mi 제한에서 OOMKilled됨
+  # compose.ec2.yaml의 JVM 튜닝(x-jvm-environment)을 그대로 적용 — 없으면 288Mi 제한에서 OOMKilled됨.
+  # limit은 288Mi로 workout/analytics와 동일 수준 맞춤 (trouble/2026-12-01 메모리 90% 알림 조사 참고,
+  # report는 Metaspace 사용량(83.7MiB)이 가장 낮은데도 limit이 5개 서비스 중 가장 작아 90%를 넘겼음)
   JAVA_TOOL_OPTIONS: >-
     -XX:MaxRAMPercentage=33
     -XX:+UseSerialGC
