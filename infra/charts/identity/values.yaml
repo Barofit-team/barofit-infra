@@ -34,6 +34,9 @@ probe:
   timeoutSeconds: 5
   startupFailureThreshold: 120
   path: /actuator/health
+  # liveness는 DB 상태와 무관하게 프로세스 생존만 확인 (readiness/startup은 DB 포함 전체 health 유지).
+  # MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED=true가 이미 설정돼 있어 이 경로가 노출됨.
+  livenessPath: /actuator/health/liveness
   port: 8080
 
 secrets:
