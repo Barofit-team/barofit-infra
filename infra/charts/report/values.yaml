@@ -25,10 +25,12 @@ service:
 resources:
   requests:
     cpu: 250m
-    memory: 240Mi
+    # 2026-12-02 재검증: 같은 Deployment의 pod 하나가 트래픽이 거의 없는 상태에서도
+    # 88.1%(253.6Mi/288Mi)까지 올라오는 편차가 관찰돼 한 단계 더 상향 (issue #55).
+    memory: 264Mi
   limits:
     cpu: "1"
-    memory: 288Mi
+    memory: 336Mi
 
 probe:
   timeoutSeconds: 5
