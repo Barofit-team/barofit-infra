@@ -4,6 +4,15 @@
 rds_password = "CHANGE_ME_STRONG_PASSWORD"
 # 난수 입력됨 - 필요 시 담당자 문의
 
+# EKS Public API 접근 허용 CIDR (필수, 0.0.0.0/0 금지). 아래는 형식 예시(RFC 5737 문서용 대역)이며 실제 값이 아니다.
+# 최신 목록은 팀 내부 비공개 채널에서 받아 사용한다 — 기존 항목을 모두 유지한 채 추가해야 한다.
+# 관리 방법·변경 절차: infra/README.md "9. (prod 전용) EKS API Public Access CIDR 관리"
+# 예시를 그대로 apply하면 기존 허용 IP가 모두 교체되므로, 주석을 해제하기 전에 반드시 실제 목록으로 바꾼다.
+# eks_public_access_cidrs = [
+#   "203.0.113.10/32",
+#   "198.51.100.20/32",
+# ]
+
 # 필요 시 아래 값을 환경에 맞게 조정하세요.
 # rds_instance_class             = "db.t4g.micro"
 # rds_engine_version             = "16"

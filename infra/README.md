@@ -197,3 +197,42 @@ analytics,report}-db`). Secrets Manager에 새 값을 등록할 땐, 그 값이 
 새 비밀번호로 바꾸고 싶으면 반드시 **같은 값으로 실제 RDS 계정도 같이 교체**한다(VPC 내부에서만
 접속 가능하므로 임시 Pod로 마스터 계정 접속 후 `ALTER ROLE <svc>_user PASSWORD '...'` 실행 →
 Secrets Manager 값 갱신 → `kubectl get externalsecret -n barofit`으로 재동기화 확인, 순서로).
+
+## 9. (prod 전용) EKS API Public Access CIDR 관리
+
+로컬에서 `kubectl`/`helm`으로 `barofit-prod` EKS API에 접근하려면 접속 IP가
+`eks_public_access_cidrs`(`infra/terraform/environments/prod/eks_variables.tf`)에 등록돼 있어야 한다.
+IAM 인증(EKS Access Entry)은 이와 별개로 필요하다.
+
+**관리 원칙**
+
+- 이 레포는 공개 저장소다. **실제 IP 목록은 Git에 올리지 않는다.** 값은 로컬 `terraform.tfvars`
+  (gitignore 대상)로 주입하고, 형식은 `terraform.tfvars.example`을 참고한다.
+- **최신 CIDR 목록의 원본은 팀 내부 비공개 채널**이다. 목록을 바꾼 사람은 apply 직후 그곳에 갱신된 전체
+  목록을 공유한다.
+- Terraform은 이 변수를 목록 전체로 덮어쓴다. 오래된 로컬 tfvars로 apply하면 다른 팀원의 IP가 **삭제**되므로,
+  변경 전 항상 실제 값을 먼저 확인한다.
+
+```bash
+aws eks describe-cluster --name barofit-prod --region ap-northeast-2 \
+  --query 'cluster.resourcesVpcConfig.publicAccessCidrs' --output json
+```
+
+**IP 추가 절차**
+
+1. 위 명령으로 현재 목록을 확인하고, 비공개 채널의 목록과 일치하는지 대조한다.
+2. **기존 항목을 모두 유지한 채** 신규 IP를 `/32`로 추가한다(`0.0.0.0/0`은 validation으로 거부됨).
+3. `terraform plan`으로 `aws_eks_cluster.main`의 `public_access_cidrs`에 추가 항목만 있는지, 다른 리소스
+   변경이 없는지 확인한다. `-out`으로 plan을 저장하고, 검토한 그 plan 파일로만 `terraform apply`한다.
+   (plan 파일에는 민감 정보가 들어갈 수 있으므로 레포 밖 임시 디렉터리에 두고 적용 후 삭제한다.)
+4. 적용 후 `describe-cluster`로 반영을 확인하고, 갱신된 전체 목록을 비공개 채널에 공유한다.
+
+**`-target` 사용에 대해**
+
+`-target=aws_eks_cluster.main`은 **접근 복구 같은 예외 상황에서만** 쓴다. 이 경우에도 먼저 `-target` 없이
+전체 plan을 실행해 대상 외 리소스에 의도치 않은 변경이 없는지 확인한 뒤 사용한다. 일상적인 변경은
+`-target` 없이 진행한다.
+
+> 참고: `-target` 없는 전체 plan에서 `aws_iam_role.lbc`의 `assume_role_policy`가 `(known after apply)`로
+> 표시될 수 있다. 정책 문서가 `aws_eks_cluster.main.arn`을 참조해 클러스터 변경이 있을 때 읽기가 apply
+> 시점으로 미뤄지기 때문이며, 정책 내용이 바뀌는 것은 아니다.
