@@ -1,0 +1,18 @@
+{{- if ne .Release.Namespace "barofit-phase03-canary" }}
+{{- fail "Dedicated validation namespace required" }}
+{{- end }}
+{{- $weight := int .Values.canaryWeight }}
+{{- if or (lt $weight 0) (gt $weight 100) }}
+{{- fail "canaryWeight must be between 0 and 100" }}
+{{- end }}
+{{- $_ := required "resolverIp is required" .Values.resolverIp }}
+{{- range $name, $service := dict "stable" .Values.stable "canary" .Values.canary }}
+{{- $_ := required (printf "%s image repository required" $name) $service.image.repository }}
+{{- $_ := required (printf "%s image tag required" $name) $service.image.tag }}
+{{- if eq $service.image.tag "latest" }}
+{{- fail "latest image tag is prohibited" }}
+{{- end }}
+{{- $_ := required "Approved test DB is required" $service.config.DB_URL }}
+{{- $_ := required "Identity endpoint required" $service.config.IDENTITY_BASE_URL }}
+{{- $_ := required "Workout endpoint required" $service.config.WORKOUT_BASE_URL }}
+{{- end }}

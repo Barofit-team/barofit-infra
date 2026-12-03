@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: phase03-canary
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/Barofit-team/barofit-infra.git
+  destinations:
+    - namespace: barofit-phase03-canary
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap
