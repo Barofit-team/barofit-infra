@@ -236,3 +236,46 @@ aws eks describe-cluster --name barofit-prod --region ap-northeast-2 \
 > 참고: `-target` 없는 전체 plan에서 `aws_iam_role.lbc`의 `assume_role_policy`가 `(known after apply)`로
 > 표시될 수 있다. 정책 문서가 `aws_eks_cluster.main.arn`을 참조해 클러스터 변경이 있을 때 읽기가 apply
 > 시점으로 미뤄지기 때문이며, 정책 내용이 바뀌는 것은 아니다.
+
+## 10. (prod 전용) Cluster Autoscaler
+
+2026-12-02 노드 pod 슬롯 고갈 사고(여러 서비스가 동시에 롤링되며 노드그룹이 고정 4대라 스케줄링이
+영구 교착된 사건) 재발 방지로 도입. IAM 정책/역할/Pod Identity Association은
+`infra/terraform/environments/prod/eks_cluster_autoscaler_iam.tf`에서 관리하고, 노드그룹
+`max_size`(4→6)와 auto-discovery 태그(`k8s.io/cluster-autoscaler/enabled`,
+`k8s.io/cluster-autoscaler/barofit-prod`)는 `eks_node_group.tf`에 반영돼 있다. ESO/LBC와 동일하게
+컨트롤러 자체는 이 레포에 코드로 두지 않고 1회성 운영 명령으로 설치한다.
+
+```bash
+helm repo add autoscaler https://kubernetes.github.io/autoscaler
+helm repo update autoscaler
+helm install cluster-autoscaler autoscaler/cluster-autoscaler \
+  --kube-context <barofit-prod kubeconfig context> \
+  -n kube-system \
+  --set autoDiscovery.clusterName=barofit-prod \
+  --set awsRegion=ap-northeast-2 \
+  --set rbac.serviceAccount.name=cluster-autoscaler \
+  --set rbac.serviceAccount.create=true \
+  --set extraArgs.balance-similar-node-groups=true \
+  --set extraArgs.skip-nodes-with-system-pods=false
+```
+
+`rbac.serviceAccount.name=cluster-autoscaler`를 명시적으로 고정해
+`eks_cluster_autoscaler_iam.tf`의 `aws_eks_pod_identity_association`(namespace `kube-system`,
+service account `cluster-autoscaler`)과 이름이 정확히 일치하도록 한다.
+
+**business-hours Lambda(`infra/scheduling/`)와의 관계**: 이 Lambda는 매일 아침 min/desired만
+`max(기존값, START_*)`로 올리고 저녁엔 무조건 0으로 내린다 — `max_size`는 건드리지 않으며, Terraform의
+`ignore_changes`도 min/desired에만 걸려 있어 둘 다 Cluster Autoscaler의 `max_size` 상향과 충돌하지
+않는다. Cluster Autoscaler는 ASG의 `min_size`(4) 아래로는 스케일다운하지 않으므로, 평상시엔 지금과
+동일한 4대로 유지되다가 롤링 배포 등으로 Pending이 생길 때만 최대 6대까지 늘고 여유가 생기면 다시
+4대로 돌아간다.
+
+**설치 후 확인**:
+```bash
+kubectl get pods -n kube-system -l app.kubernetes.io/name=cluster-autoscaler
+kubectl logs -n kube-system deploy/cluster-autoscaler-aws-cluster-autoscaler | tail -50
+```
+`kubectl -n kube-system logs`에서 `Scale-up: setting group ... size to N` 로그가 찍히는지, 의도적으로
+Pending을 유발했을 때(예: 레플리카 일시 과다 확장) 노드가 자동으로 늘고 여유가 생기면 다시 줄어드는지로
+동작을 검증한다.
