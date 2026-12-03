@@ -8,6 +8,13 @@ spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
+  # 2026-12-02 노드 pod 슬롯 고갈 사고(트러블슈팅 문서 참고) 재발 방지: 롤링 중 surge pod를
+  # 만들지 않고 구버전을 먼저 내린 뒤 그 자리에 신버전을 올려, steady-state 슬롯 예산을 넘지 않게 함.
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
   selector:
     matchLabels:
       {{- include "workout.selectorLabels" . | nindent 6 }}
@@ -21,7 +28,7 @@ spec:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: DoNotSchedule
+          whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
               {{- include "workout.selectorLabels" . | nindent 14 }}
