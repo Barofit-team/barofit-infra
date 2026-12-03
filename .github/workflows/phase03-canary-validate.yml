@@ -146,6 +146,7 @@ jobs:
 
       - name: Validate NGINX configuration
         run: |
+          set -euo pipefail
           for weight in 0 10 50 100; do
             docker run --rm \
               -v "/tmp/nginx-$weight.conf:/etc/nginx/conf.d/default.conf:ro" \
