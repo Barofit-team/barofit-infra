@@ -1,0 +1,61 @@
+# Opt in only after the webhook Secret exists in namespace monitoring.
+# Install after values-eks.yaml. The webhook never belongs in Helm values.
+kube-prometheus-stack:
+  alertmanager:
+    enabled: true
+    # Only Alertmanager evaluates these notification templates.
+    tplConfig: false
+    alertmanagerSpec:
+      secrets: [barofit-alertmanager-discord]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 128Mi
+    config:
+      global:
+        resolve_timeout: 5m
+      route:
+        receiver: blackhole
+        group_by: [alertname, application, namespace]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 4h
+        routes:
+          - receiver: discord
+            matchers: ['team="barofit"']
+            active_time_intervals: [service-hours]
+      receivers:
+        - name: blackhole
+        - name: discord
+          discord_configs:
+            - webhook_url_file: /etc/alertmanager/secrets/barofit-alertmanager-discord/webhook-url
+              send_resolved: true
+              title: >-
+                {{ if eq .CommonLabels.alertname "BarofitNotificationTest" }}🧪 연결 테스트{{ if eq .Status "resolved" }} 완료{{ end }}{{ else if eq .Status "resolved" }}✅ 복구{{ else if eq .CommonLabels.severity "critical" }}🚨 긴급{{ else }}⚠️ 주의{{ end }} | {{ (index .Alerts 0).Annotations.summary }}
+              message: |-
+                {{ range $i, $a := .Alerts }}{{ if lt $i 3 }}
+                {{ if eq $a.Status "resolved" }}**상태:** 복구됨{{ else }}**상태:** 발생 중{{ end }}
+                **대상:** {{ if $a.Labels.application }}{{ $a.Labels.application }}{{ else if $a.Labels.deployment }}{{ $a.Labels.deployment }}{{ else if $a.Labels.provider }}{{ $a.Labels.provider }}{{ else if eq $a.Labels.source "ondevice" }}온디바이스 자세 분석{{ else if eq $a.Labels.source "local_tts" }}기기 음성 안내{{ else if $a.Labels.pod }}{{ $a.Labels.pod }}{{ else }}바로핏 서비스{{ end }}{{ if $a.Labels.container }} / {{ $a.Labels.container }}{{ end }}
+                {{ if $a.Labels.pod }}**Pod:** {{ $a.Labels.pod }}
+                {{ end }}{{ if $a.Annotations.observed_value }}**감지 당시:** {{ $a.Annotations.observed_value }}
+                {{ end }}**발생:** {{ $a.StartsAt | tz "Asia/Seoul" | date "01/02 15:04:05" }} (서울)
+                {{ if eq $a.Status "resolved" }}**복구:** {{ $a.EndsAt | tz "Asia/Seoul" | date "01/02 15:04:05" }} (서울)
+                {{ else }}**확인:** {{ $a.Annotations.description }}
+                {{ end }}
+                {{ end }}{{ end }}{{ if gt (len .Alerts) 3 }}그 외 {{ len .Alerts }}건 중 나머지는 대시보드에서 확인하세요.
+                {{ end }}{{ if or .CommonLabels.provider .CommonLabels.source }}[AI 대시보드](https://grafana.barofit.cloud/d/barofit-ai) · [서비스 대시보드](https://grafana.barofit.cloud/d/barofit-services){{ else }}[서비스 대시보드](https://grafana.barofit.cloud/d/barofit-services) · [리소스·DB](https://grafana.barofit.cloud/d/barofit-resources){{ end }}
+      time_intervals:
+        - name: service-hours
+          time_intervals:
+            - times:
+                # Allow startup after 08:30; prevent scheduled shutdown alerts.
+                - start_time: '08:45'
+                  end_time: '19:00'
+              location: Asia/Seoul
+      inhibit_rules:
+        - source_matchers: ['severity="critical"']
+          target_matchers: ['severity="warning"']
+          equal: [namespace, application, alertname]

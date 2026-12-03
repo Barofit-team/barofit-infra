@@ -1,0 +1,207 @@
+{
+  "rule_files": [
+    "../../infra/monitoring/rules/services.json"
+  ],
+  "evaluation_interval": "1m",
+  "tests": [
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{namespace=\"barofit\",application=\"workout\",job=\"workout-metrics\"}",
+          "values": "0 0 0 0 1 1 1"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "BarofitApplicationDown",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "3m",
+          "alertname": "BarofitApplicationDown",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "namespace": "barofit",
+                "application": "workout",
+                "job": "workout-metrics",
+                "severity": "critical",
+                "team": "barofit"
+              },
+              "exp_annotations": {
+                "summary": "애플리케이션 지표 수집 실패",
+                "description": "서비스 Pod 상태와 metrics 포트·ServiceMonitor 연결을 확인하세요.",
+                "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+                "observed_value": "스크레이프 실패가 3분 이상 지속"
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "BarofitApplicationDown",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [],
+      "alert_rule_test": [
+        {
+          "eval_time": "15m",
+          "alertname": "BarofitHttpServerErrors",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "15m",
+          "alertname": "BarofitAiProviderFailures",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"barofit\",application=\"workout-service\",status=\"500\"}",
+          "values": "0+1x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "12m",
+          "alertname": "BarofitHttpServerErrors",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"barofit\",application=\"workout-service\",status=\"500\"}",
+          "values": "0+10x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "12m",
+          "alertname": "BarofitHttpServerErrors",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "application": "workout-service",
+                "team": "barofit",
+                "severity": "critical"
+              },
+              "exp_annotations": {
+                "summary": "HTTP 5xx 오류율 5% 초과",
+                "description": "해당 서비스의 오류 로그와 최근 배포·DB 연결 상태를 확인하세요.",
+                "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+                "observed_value": "5xx 오류율 100%"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "container_memory_working_set_bytes{namespace=\"barofit\",pod=\"sample-pod\",container=\"workout\",metrics_path=\"/metrics/resource\"}",
+          "values": "80+0x15"
+        },
+        {
+          "series": "container_memory_working_set_bytes{namespace=\"barofit\",pod=\"sample-pod\",container=\"workout\",metrics_path=\"/metrics/cadvisor\"}",
+          "values": "80+0x15"
+        },
+        {
+          "series": "kube_pod_container_resource_limits{namespace=\"barofit\",pod=\"sample-pod\",container=\"workout\",resource=\"memory\"}",
+          "values": "100+0x15"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "12m",
+          "alertname": "BarofitMemoryNearLimit",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "container_memory_working_set_bytes{namespace=\"barofit\",pod=\"sample-pod\",container=\"workout\",metrics_path=\"/metrics/resource\"}",
+          "values": "95+0x15"
+        },
+        {
+          "series": "container_memory_working_set_bytes{namespace=\"barofit\",pod=\"sample-pod\",container=\"workout\",metrics_path=\"/metrics/cadvisor\"}",
+          "values": "95+0x15"
+        },
+        {
+          "series": "kube_pod_container_resource_limits{namespace=\"barofit\",pod=\"sample-pod\",container=\"workout\",resource=\"memory\"}",
+          "values": "100+0x15"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "12m",
+          "alertname": "BarofitMemoryNearLimit",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "namespace": "barofit",
+                "pod": "sample-pod",
+                "container": "workout",
+                "severity": "warning",
+                "team": "barofit"
+              },
+              "exp_annotations": {
+                "summary": "컨테이너 메모리가 limit의 90% 초과",
+                "description": "메모리 추이와 OOM 발생 여부를 확인하세요.",
+                "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+                "observed_value": "메모리 limit 대비 95%"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "barofit_ai_client_failure_reports_total{namespace=\"barofit\",source=\"ondevice\",code=\"INFERENCE_FAILED\",platform=\"ios\"}",
+          "values": "0+1x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "15m",
+          "alertname": "BarofitClientAiFailures",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "source": "ondevice",
+                "code": "INFERENCE_FAILED",
+                "severity": "warning",
+                "team": "barofit"
+              },
+              "exp_annotations": {
+                "summary": "앱 AI 기능 오류 보고 반복",
+                "description": "AI_FAILURE 로그의 앱·OS·모델 버전을 비교하세요. 클라이언트 보고이며 모델 정확도 지표가 아닙니다.",
+                "observed_value": "15분간 중복 억제 후 오류 보고 15건",
+                "dashboard_url": "https://grafana.barofit.cloud/d/barofit-ai"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

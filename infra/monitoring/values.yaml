@@ -265,4 +265,8 @@ kube-prometheus-stack:
         memory: 128Mi
 
 barofit:
+  alerts:
+    enabled: true
   namespace: barofit
+
+# Dedicated application alerts; notification delivery is configured separately.
