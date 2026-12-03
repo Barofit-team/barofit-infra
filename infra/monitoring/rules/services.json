@@ -1,0 +1,159 @@
+{
+  "groups": [
+    {
+      "name": "barofit.services",
+      "rules": [
+        {
+          "alert": "BarofitApplicationDown",
+          "expr": "up{namespace=\"barofit\",application!=\"\"} == 0",
+          "for": "3m",
+          "labels": {
+            "severity": "critical",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "애플리케이션 지표 수집 실패",
+            "description": "서비스 Pod 상태와 metrics 포트·ServiceMonitor 연결을 확인하세요.",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+            "observed_value": "스크레이프 실패가 3분 이상 지속"
+          }
+        },
+        {
+          "alert": "BarofitDeploymentUnavailable",
+          "expr": "kube_deployment_spec_replicas{namespace=\"barofit\"} > 0 unless on(namespace,deployment) (kube_deployment_status_replicas_available{namespace=\"barofit\"} > 0)",
+          "for": "5m",
+          "labels": {
+            "severity": "critical",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "사용 가능한 서비스 Pod 없음",
+            "description": "배포 이벤트·이미지 pull·readiness 실패 원인을 확인하세요.",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+            "observed_value": "사용 가능한 Pod 0개, 5분 이상 지속"
+          }
+        },
+        {
+          "alert": "BarofitHttpServerErrors",
+          "expr": "(sum by(application) (rate(http_server_requests_seconds_count{namespace=\"barofit\",uri!~\"/actuator.*|/livez|/readyz\",status=~\"5..\"}[5m])) / sum by(application) (rate(http_server_requests_seconds_count{namespace=\"barofit\",uri!~\"/actuator.*|/livez|/readyz\"}[5m])) > 0.05) and on(application) (sum by(application) (increase(http_server_requests_seconds_count{namespace=\"barofit\",uri!~\"/actuator.*|/livez|/readyz\"}[5m])) >= 20)",
+          "for": "5m",
+          "labels": {
+            "severity": "critical",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "HTTP 5xx 오류율 5% 초과",
+            "description": "해당 서비스의 오류 로그와 최근 배포·DB 연결 상태를 확인하세요.",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+            "observed_value": "5xx 오류율 {{ $value | humanizePercentage }}"
+          }
+        },
+        {
+          "alert": "BarofitHttpLatencyHigh",
+          "expr": "(histogram_quantile(0.95, sum by(le,application) (rate(http_server_requests_seconds_bucket{namespace=\"barofit\",uri!~\"/actuator.*|/livez|/readyz\"}[5m]))) > 2) and on(application) (sum by(application) (increase(http_server_requests_seconds_count{namespace=\"barofit\",uri!~\"/actuator.*|/livez|/readyz\"}[5m])) >= 20)",
+          "for": "10m",
+          "labels": {
+            "severity": "warning",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "HTTP p95 응답 시간 2초 초과",
+            "description": "느린 API·DB 쿼리·연결 풀 대기와 CPU 사용량을 확인하세요.",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+            "observed_value": "p95 {{ printf \"%.2f\" $value }}초"
+          }
+        },
+        {
+          "alert": "BarofitContainerRestarts",
+          "expr": "increase(kube_pod_container_status_restarts_total{namespace=\"barofit\"}[10m]) >= 3",
+          "for": "2m",
+          "labels": {
+            "severity": "warning",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "컨테이너가 10분 동안 3회 이상 재시작",
+            "description": "이전 컨테이너 로그와 OOMKilled·종료 코드를 확인하세요.",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+            "observed_value": "10분간 재시작 증가 {{ printf \"%.0f\" $value }}회"
+          }
+        },
+        {
+          "alert": "BarofitDatabasePoolWait",
+          "expr": "hikaricp_connections_pending{namespace=\"barofit\"} > 0",
+          "for": "5m",
+          "labels": {
+            "severity": "warning",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "DB 연결 풀 대기 지속",
+            "description": "실행 중 쿼리·장기 트랜잭션·DB 연결 풀 사용량을 확인하세요.",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+            "observed_value": "DB 연결 대기 {{ printf \"%.0f\" $value }}개"
+          }
+        },
+        {
+          "alert": "BarofitPostgresExporterDown",
+          "expr": "pg_up{namespace=\"barofit\"} == 0",
+          "for": "5m",
+          "labels": {
+            "severity": "critical",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "PostgreSQL exporter DB 연결 실패",
+            "description": "RDS 가동 상태·네트워크·exporter 인증 정보를 확인하세요.",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+            "observed_value": "exporter의 DB 연결 실패가 5분 이상 지속"
+          }
+        },
+        {
+          "alert": "BarofitMemoryNearLimit",
+          "expr": "(max by(namespace,pod,container) (container_memory_working_set_bytes{namespace=\"barofit\",container!=\"\",container!=\"POD\",metrics_path=\"/metrics/cadvisor\"}) / on(namespace,pod,container) max by(namespace,pod,container) (kube_pod_container_resource_limits{namespace=\"barofit\",resource=\"memory\"} > 0)) > 0.9",
+          "for": "10m",
+          "labels": {
+            "severity": "warning",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "컨테이너 메모리가 limit의 90% 초과",
+            "description": "메모리 추이와 OOM 발생 여부를 확인하세요.",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
+            "observed_value": "메모리 limit 대비 {{ $value | humanizePercentage }}"
+          }
+        },
+        {
+          "alert": "BarofitAiProviderFailures",
+          "expr": "(sum by(provider) (rate(barofit_ai_request_seconds_count{namespace=\"barofit\",outcome!=\"success\"}[5m])) / sum by(provider) (rate(barofit_ai_request_seconds_count{namespace=\"barofit\"}[5m])) > 0.2) and on(provider) (sum by(provider) (increase(barofit_ai_request_seconds_count{namespace=\"barofit\"}[5m])) >= 5)",
+          "for": "5m",
+          "labels": {
+            "severity": "warning",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "AI 제공자 실패율 20% 초과",
+            "description": "AI 제공자의 rate limit·timeout과 폴백 지표를 확인하세요.",
+            "observed_value": "AI 요청 실패율 {{ $value | humanizePercentage }}",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-ai"
+          }
+        },
+        {
+          "alert": "BarofitClientAiFailures",
+          "expr": "sum by(source,code) (increase(barofit_ai_client_failure_reports_total{namespace=\"barofit\"}[15m])) >= 3",
+          "for": "2m",
+          "labels": {
+            "severity": "warning",
+            "team": "barofit"
+          },
+          "annotations": {
+            "summary": "앱 AI 기능 오류 보고 반복",
+            "description": "AI_FAILURE 로그의 앱·OS·모델 버전을 비교하세요. 클라이언트 보고이며 모델 정확도 지표가 아닙니다.",
+            "observed_value": "15분간 중복 억제 후 오류 보고 {{ printf \"%.0f\" $value }}건",
+            "dashboard_url": "https://grafana.barofit.cloud/d/barofit-ai"
+          }
+        }
+      ]
+    }
+  ]
+}

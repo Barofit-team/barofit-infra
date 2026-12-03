@@ -1,0 +1,611 @@
+{
+  "uid": "barofit-ai",
+  "title": "바로핏 · AI 코칭",
+  "description": "외부 GPT·ElevenLabs의 응답 품질·사용량·추정 비용과 온디바이스 실행 오류를 구분해 AI 코칭 장애 원인을 좁힙니다.",
+  "tags": [
+    "barofit",
+    "portfolio",
+    "observability",
+    "ai"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "Asia/Seoul",
+  "links": [
+    {
+      "title": "부하테스트 · 성능 비교",
+      "type": "link",
+      "url": "/d/barofit-load-test",
+      "keepTime": true,
+      "includeVars": true
+    },
+    {
+      "title": "CPU·메모리·DB · 병목 분석",
+      "type": "link",
+      "url": "/d/barofit-resources",
+      "keepTime": true,
+      "includeVars": true
+    },
+    {
+      "title": "EKS 서비스 · 품질과 장애",
+      "type": "link",
+      "url": "/d/barofit-services",
+      "keepTime": true,
+      "includeVars": true
+    },
+    {
+      "title": "AI 코칭 · 외부 API와 온디바이스",
+      "type": "link",
+      "url": "/d/barofit-ai",
+      "keepTime": true,
+      "includeVars": true
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(255, 163, 72, 1)",
+        "name": "배포·장애 기록",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "text",
+      "title": "AI 코칭을 외부 API와 온디바이스로 나누어 보는 이유",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**외부 API 장애인지, 기기에서 모델·음성을 실행하지 못한 것인지 구분해 대응합니다.**\n\n① 외부 API 요청·실패·지연 → ② 사용량·추정 비용 → ③ 앱 오류 보고 → ④ 같은 시간대 로그 순서로 확인하세요. **외부 API 제공자** 필터는 01·02 구역에, **앱 오류 영역·코드** 필터는 03·04 구역에 적용됩니다.\n\n비용은 설정된 모델 단가에 따른 **추정액**이며 청구액이 아닙니다. 단가 미설정 요청은 비용에서 제외됩니다. 온디바이스 지표는 **중복 억제한 클라이언트 오류 보고**이며 모델 정확도·전체 사용자 대비 실패율이 아닙니다. 미배포·미수집·무트래픽은 정상 0으로 채우지 않습니다."
+      },
+      "id": 1
+    },
+    {
+      "title": "01 · 외부 API — 호출 품질과 대체 처리",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      },
+      "id": 2
+    },
+    {
+      "id": 3,
+      "title": "GPT·ElevenLabs 요청 / 초",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(provider,model) (rate(barofit_ai_request_seconds_count{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} {{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "수집 대기 / 해당 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "실제 제공자 청구액이 아닌 관측 지표입니다. 비용은 설정된 모델 단가에 따른 추정값이며 단가 미설정·usage 누락 요청은 제외됩니다. 트래픽이 없으면 증가량은 측정되지 않을 수 있습니다."
+    },
+    {
+      "id": 4,
+      "title": "외부 API 실패율",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(provider) (rate(barofit_ai_request_seconds_count{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\",outcome!=\"success\"}[$__rate_interval])) / sum by(provider) (rate(barofit_ai_request_seconds_count{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\"}[$__rate_interval]))",
+          "legendFormat": "{{provider}} {{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "수집 대기 / 해당 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "실제 제공자 청구액이 아닌 관측 지표입니다. 비용은 설정된 모델 단가에 따른 추정값이며 단가 미설정·usage 누락 요청은 제외됩니다. 트래픽이 없으면 증가량은 측정되지 않을 수 있습니다."
+    },
+    {
+      "id": 5,
+      "title": "외부 API 응답 p95",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,provider) (rate(barofit_ai_request_seconds_bucket{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\"}[$__rate_interval])))",
+          "legendFormat": "{{provider}} {{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "수집 대기 / 해당 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "실제 제공자 청구액이 아닌 관측 지표입니다. 비용은 설정된 모델 단가에 따른 추정값이며 단가 미설정·usage 누락 요청은 제외됩니다. 트래픽이 없으면 증가량은 측정되지 않을 수 있습니다."
+    },
+    {
+      "id": 6,
+      "title": "기본 문구·로컬 음성 대체 · 선택 구간",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(provider) (increase(barofit_ai_fallback_total{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\"}[$__range]))",
+          "legendFormat": "{{provider}} {{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "수집 대기 / 해당 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "실제 제공자 청구액이 아닌 관측 지표입니다. 비용은 설정된 모델 단가에 따른 추정값이며 단가 미설정·usage 누락 요청은 제외됩니다. 트래픽이 없으면 증가량은 측정되지 않을 수 있습니다."
+    },
+    {
+      "title": "02 · 사용량·추정 비용 — GPT 토큰과 음성 요청 문자",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 1
+      },
+      "id": 7
+    },
+    {
+      "id": 8,
+      "title": "GPT 입력·캐시·출력 토큰 · 선택 구간",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(model,kind) (increase(barofit_ai_tokens_total{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\"}[$__range]))",
+          "legendFormat": "{{provider}} {{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "수집 대기 / 해당 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "실제 제공자 청구액이 아닌 관측 지표입니다. 비용은 설정된 모델 단가에 따른 추정값이며 단가 미설정·usage 누락 요청은 제외됩니다. 트래픽이 없으면 증가량은 측정되지 않을 수 있습니다."
+    },
+    {
+      "id": 9,
+      "title": "ElevenLabs 요청 문자 · 실제 청구량 아님",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(model) (increase(barofit_ai_requested_characters_total{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\"}[$__range]))",
+          "legendFormat": "{{provider}} {{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "수집 대기 / 해당 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "실제 제공자 청구액이 아닌 관측 지표입니다. 비용은 설정된 모델 단가에 따른 추정값이며 단가 미설정·usage 누락 요청은 제외됩니다. 트래픽이 없으면 증가량은 측정되지 않을 수 있습니다."
+    },
+    {
+      "id": 10,
+      "title": "GPT 추정 비용 · 단가가 설정된 요청만",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(barofit_ai_estimated_cost_usd_total{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\"}[$__range]))",
+          "legendFormat": "{{provider}} {{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "noValue": "수집 대기 / 해당 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "실제 제공자 청구액이 아닌 관측 지표입니다. 비용은 설정된 모델 단가에 따른 추정값이며 단가 미설정·usage 누락 요청은 제외됩니다. 트래픽이 없으면 증가량은 측정되지 않을 수 있습니다."
+    },
+    {
+      "id": 11,
+      "title": "비용 계산에서 제외된 단가 미설정 요청",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(barofit_ai_cost_coverage_total{namespace=~\"$namespace\",provider=~\"$provider\",pod=~\"$pod\",priced=\"false\"}[$__range]))",
+          "legendFormat": "{{provider}} {{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "수집 대기 / 해당 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "실제 제공자 청구액이 아닌 관측 지표입니다. 비용은 설정된 모델 단가에 따른 추정값이며 단가 미설정·usage 누락 요청은 제외됩니다. 트래픽이 없으면 증가량은 측정되지 않을 수 있습니다."
+    },
+    {
+      "title": "03 · 온디바이스·로컬 음성 — 기능 제공 실패 보고",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "id": 12
+    },
+    {
+      "id": 13,
+      "title": "모델·분석기·로컬 음성 오류 보고 · 선택 구간",
+      "type": "timeseries",
+      "description": "인증된 앱이 보낸 오류 보고를 집계합니다. 동일 계정·오류 코드는 서버 replica별 5분 동안 중복을 억제합니다. 모델 정확도나 전체 사용자 대비 실패율이 아닙니다.",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(source,code,platform) (increase(barofit_ai_client_failure_reports_total{namespace=~\"$namespace\",source=~\"$source\",code=~\"$failure_code\",pod=~\"$pod\"}[$__range]))",
+          "legendFormat": "{{source}} {{code}} {{platform}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "수집 대기"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "title": "서버에서 중복 억제한 오류 보고 · 선택 구간",
+      "type": "timeseries",
+      "description": "인증된 앱이 보낸 오류 보고를 집계합니다. 동일 계정·오류 코드는 서버 replica별 5분 동안 중복을 억제합니다. 모델 정확도나 전체 사용자 대비 실패율이 아닙니다.",
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(source,code) (increase(barofit_ai_failure_suppressed_total{namespace=~\"$namespace\",source=~\"$source\",code=~\"$failure_code\",pod=~\"$pod\"}[$__range]))",
+          "legendFormat": "{{source}} {{code}} {{platform}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "수집 대기"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "title": "04 · 관련 로그 — 앱·OS·모델 버전으로 원인 추적",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      },
+      "id": 15
+    },
+    {
+      "id": 16,
+      "title": "AI 기능 실행 실패 로그 · 코드와 빌드 버전 확인",
+      "type": "logs",
+      "description": "오류 코드와 빌드 메타데이터만 수집합니다. 영상·음성·신체 좌표·토큰·사용자 ID·예외 원문은 수집하지 않습니다.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{namespace=~\"$namespace\",pod=~\"$pod\"} |= \"AI_FAILURE source=\" |~ \"source=($source) \" |~ \"code=($failure_code) \"",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "label": "namespace",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": "label_values(kube_namespace_status_phase, namespace)",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "barofit",
+          "value": "barofit"
+        }
+      },
+      {
+        "name": "pod",
+        "label": "Workout 서버 Pod",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": "label_values(kube_pod_info{namespace=~\"$namespace\",pod=~\"workout-service-.*\"}, pod)",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "provider",
+        "label": "외부 API 제공자",
+        "type": "custom",
+        "query": "openai,elevenlabs",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "source",
+        "label": "앱 오류 영역",
+        "type": "custom",
+        "query": "ondevice,local_tts",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "failure_code",
+        "label": "앱 오류 코드",
+        "type": "custom",
+        "query": "MODEL_INIT_FAILED,INFERENCE_FAILED,ANALYZER_FAILED,LOCAL_TTS_FAILED",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  }
+}
