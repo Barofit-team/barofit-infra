@@ -1,0 +1,18 @@
+{{- $routing := .Values.gateway.routineCanary }}
+{{- $canary := .Values.routine.canary }}
+{{- $weight := int $routing.weight }}
+{{- if or (lt $weight 0) (gt $weight 100) }}
+{{- fail "Invalid routine canary weight" }}
+{{- end }}
+{{- if and $routing.enabled (not $canary.enabled) }}
+{{- fail "Canary routing requires Routine canary deployment" }}
+{{- end }}
+{{- if and (gt $weight 0) (not $routing.enabled) }}
+{{- fail "Nonzero weight requires enabled routing" }}
+{{- end }}
+{{- if and $routing.routeUserTraffic (not $routing.enabled) }}
+{{- fail "User traffic routing requires enabled routing" }}
+{{- end }}
+{{- if and $canary.enabled (ne .Release.Namespace "barofit") }}
+{{- fail "Production namespace required" }}
+{{- end }}

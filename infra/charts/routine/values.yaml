@@ -78,3 +78,16 @@ config:
 monitoring:
   enabled: true
   port: 9091
+
+# Production canary is disabled by default.
+canary:
+  enabled: false
+  replicaCount: 1
+  imageTag: ""
+  resources:
+    requests:
+      cpu: 250m
+      memory: 305Mi
+    limits:
+      cpu: "1"
+      memory: 416Mi

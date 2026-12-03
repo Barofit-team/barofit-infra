@@ -15,6 +15,33 @@ metadata:
     {{- include "gateway.labels" . | nindent 4 }}
 data:
   default.conf: |
+    {{- if .Values.routineCanary.enabled }}
+    {{- $weight := int .Values.routineCanary.weight }}
+    {{- if or (lt $weight 0) (gt $weight 100) }}
+    {{- fail "routineCanary.weight must be between 0 and 100" }}
+    {{- end }}
+
+    {{- if eq $weight 0 }}
+    map $request_id $routine_track {
+        default stable;
+    }
+    {{- else if eq $weight 100 }}
+    map $request_id $routine_track {
+        default canary;
+    }
+    {{- else }}
+    split_clients "$request_id" $routine_track {
+        {{ $weight }}% canary;
+        * stable;
+    }
+    {{- end }}
+
+    map $routine_track $routine_backend {
+        stable http://routine-service.{{ .Release.Namespace }}.svc.cluster.local:8080;
+        canary http://routine-service-canary.{{ .Release.Namespace }}.svc.cluster.local:8080;
+    }
+    {{- end }}
+
     server {
         listen 8080;
         server_name _;
@@ -67,5 +94,20 @@ data:
         location = /report/actuator/health { proxy_pass $report{{ .Values.upstreamHealthPath }}; }
         location = /analytics/v3/api-docs { proxy_pass $analytics/v3/api-docs; }
         location = /analytics/actuator/health { proxy_pass $analytics{{ .Values.upstreamHealthPath }}; }
-        location / { proxy_pass $routine$request_uri; }
+        {{- if .Values.routineCanary.enabled }}
+        location = /readyz {
+            proxy_pass $routine_backend/readyz;
+            proxy_next_upstream off;
+            add_header X-Barofit-Track $routine_track always;
+        }
+        {{- end }}
+
+        location / {
+            {{- if and .Values.routineCanary.enabled .Values.routineCanary.routeUserTraffic }}
+            proxy_pass $routine_backend$request_uri;
+            proxy_next_upstream off;
+            {{- else }}
+            proxy_pass $routine$request_uri;
+            {{- end }}
+        }
     }
