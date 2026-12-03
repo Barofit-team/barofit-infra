@@ -28,12 +28,15 @@ resources:
     memory: 245Mi
   limits:
     cpu: "1"
-    memory: 288Mi
+    memory: 352Mi
 
 probe:
   timeoutSeconds: 5
   startupFailureThreshold: 120
   path: /actuator/health
+  # liveness는 DB 상태와 무관하게 프로세스 생존만 확인 (readiness/startup은 DB 포함 전체 health 유지).
+  # MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED=true가 이미 설정돼 있어 이 경로가 노출됨.
+  livenessPath: /actuator/health/liveness
   port: 8080
 
 secrets:
@@ -51,7 +54,9 @@ config:
   WORKOUT_BASE_URL: "http://workout-service:8080"
   # application.yaml 기본값(3007)이 아니라 컨테이너 내부 포트 8080으로 강제 (compose.yaml과 동일)
   ANALYTICS_PORT: "8080"
-  # compose.ec2.yaml의 JVM 튜닝(x-jvm-environment)을 그대로 적용 — 없으면 288Mi 제한에서 OOMKilled됨
+  # compose.ec2.yaml의 JVM 튜닝(x-jvm-environment)을 그대로 적용 — 없으면 352Mi 제한에서 OOMKilled됨
+  # limit 사용률을 70% 이하로 맞추기 위해 288Mi→352Mi 상향 (trouble/2026-12-02 메모리 limit
+  # 전체 재조정 참고). Metaspace는 112m 캡의 80%대로 아직 여유 있어 플래그는 유지.
   JAVA_TOOL_OPTIONS: >-
     -XX:MaxRAMPercentage=33
     -XX:+UseSerialGC
