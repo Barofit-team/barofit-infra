@@ -58,7 +58,10 @@ resource "aws_eks_node_group" "main" {
   scaling_config {
     min_size     = 4
     desired_size = 4
-    max_size     = 4
+    # Cluster Autoscaler가 롤링 배포 중 pod 슬롯이 부족할 때 임시로 4대를 넘겨 쓸 수 있도록 여유를
+    # 둔다(2026-12-02 노드 pod 슬롯 고갈 사고 재발 방지). business-hours Lambda는 min/desired만
+    # 다루고 max는 건드리지 않아 아래 ignore_changes와 충돌하지 않는다.
+    max_size = 6
   }
 
   lifecycle {
@@ -84,5 +87,8 @@ resource "aws_eks_node_group" "main" {
 
   tags = merge(local.common_tags, {
     Name = "barofit-prod-ng"
+    # Cluster Autoscaler auto discovery (ASG에 그대로 전파됨)
+    "k8s.io/cluster-autoscaler/enabled"      = "true"
+    "k8s.io/cluster-autoscaler/barofit-prod" = "owned"
   })
 }
