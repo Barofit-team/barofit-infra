@@ -46,7 +46,8 @@ secrets:
   jwtSecretName: barofit-jwt-keys
   jwtIncludePrivateKey: false
   appSecretName: ""
-  extraSecretRefs: []
+  extraSecretRefs:
+    - barofit-openaillm-secrets
 
 config:
   CORS_ALLOWED_ORIGINS: "http://localhost:8081"
