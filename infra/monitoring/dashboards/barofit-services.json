@@ -8,7 +8,7 @@
     "observability"
   ],
   "schemaVersion": 39,
-  "version": 2,
+  "version": 5,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -1214,6 +1214,13 @@
       "title": "EKS 서비스 · 품질과 장애",
       "type": "link",
       "url": "/d/barofit-services",
+      "keepTime": true,
+      "includeVars": true
+    },
+    {
+      "title": "AI 코칭 · 외부 API와 온디바이스",
+      "type": "link",
+      "url": "/d/barofit-ai",
       "keepTime": true,
       "includeVars": true
     }

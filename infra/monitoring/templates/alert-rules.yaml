@@ -1,0 +1,10 @@
+{{- if .Values.barofit.alerts.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: barofit-services
+  labels:
+    release: {{ .Release.Name }}
+spec:
+{{ .Files.Get "rules/services.json" | fromJson | toYaml | indent 2 }}
+{{- end }}
