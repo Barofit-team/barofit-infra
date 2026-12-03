@@ -1,0 +1,157 @@
+name: Phase 03 Canary Validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/phase03-canary/**"
+      - "infra/charts/routine/**"
+      - ".github/workflows/phase03-canary-validate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-canary:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4.3.1
+        with:
+          version: v3.17.3
+
+      - name: Build dependencies
+        run: helm dependency update infra/phase03-canary/chart
+
+      - name: Create synthetic validation values
+        run: |
+          cat > /tmp/phase03-values.yaml <<'EOF'
+          resolverIp: "10.96.0.10"
+          stable:
+            image:
+              repository: example.invalid/barofit-routine
+              tag: "stable-test"
+            config:
+              DB_URL: "jdbc:postgresql://test-db.invalid:5432/test"
+              IDENTITY_BASE_URL: "http://identity.invalid"
+              WORKOUT_BASE_URL: "http://workout.invalid"
+          canary:
+            image:
+              repository: example.invalid/barofit-routine
+              tag: "canary-test"
+            config:
+              DB_URL: "jdbc:postgresql://test-db.invalid:5432/test"
+              IDENTITY_BASE_URL: "http://identity.invalid"
+              WORKOUT_BASE_URL: "http://workout.invalid"
+          EOF
+
+      - name: Validate Helm chart
+        run: |
+          helm lint infra/phase03-canary/chart \
+            --namespace barofit-phase03-canary \
+            -f /tmp/phase03-values.yaml
+
+      - name: Render all traffic stages
+        run: |
+          set -euo pipefail
+
+          for weight in 0 10 50 100; do
+            helm template phase03 infra/phase03-canary/chart \
+              --namespace barofit-phase03-canary \
+              -f /tmp/phase03-values.yaml \
+              --set canaryWeight=$weight \
+              > /tmp/canary-$weight.yaml
+
+            echo "PASS: Canary weight $weight"
+          done
+
+      - name: Verify namespace guard
+        run: |
+          if helm template phase03 infra/phase03-canary/chart \
+            --namespace barofit \
+            -f /tmp/phase03-values.yaml; then
+            echo "FAIL: Production namespace was accepted"
+            exit 1
+          fi
+          echo "PASS: Production namespace rejected"
+
+      - name: Verify invalid traffic weight
+        run: |
+          if helm template phase03 infra/phase03-canary/chart \
+            --namespace barofit-phase03-canary \
+            -f /tmp/phase03-values.yaml \
+            --set canaryWeight=101; then
+            echo "FAIL: Invalid traffic weight accepted"
+            exit 1
+          fi
+          echo "PASS: Invalid traffic weight rejected"
+
+      - name: Validate rendered deployment and routing
+        run: |
+          python -m pip install PyYAML
+
+          python <<'PY'
+          import yaml
+
+          for weight in (0, 10, 50, 100):
+              with open(f"/tmp/canary-{weight}.yaml") as f:
+                  docs = [d for d in yaml.safe_load_all(f) if d]
+
+              deployments = {
+                  d["metadata"]["name"]: d
+                  for d in docs if d["kind"] == "Deployment"
+              }
+              services = {
+                  d["metadata"]["name"]: d
+                  for d in docs if d["kind"] == "Service"
+              }
+
+              for name in (
+                  "phase03-routine-stable",
+                  "phase03-routine-canary",
+                  "phase03-canary-gateway",
+              ):
+                  assert name in deployments, name
+                  assert name in services, name
+
+                  labels = deployments[name]["spec"]["template"]["metadata"]["labels"]
+                  selector = services[name]["spec"]["selector"]
+                  assert all(labels.get(k) == v for k, v in selector.items())
+
+              stable = deployments["phase03-routine-stable"]
+              canary = deployments["phase03-routine-canary"]
+
+              assert stable["spec"]["selector"] != canary["spec"]["selector"]
+
+              config = next(
+                  d["data"]["default.conf"] for d in docs
+                  if d["kind"] == "ConfigMap"
+                  and d["metadata"]["name"] == "phase03-canary-gateway"
+              )
+
+              if weight == 0:
+                  assert "default stable;" in config
+              elif weight == 100:
+                  assert "default canary;" in config
+              else:
+                  assert f"{weight}% canary;" in config
+
+              with open(f"/tmp/nginx-{weight}.conf", "w") as f:
+                  f.write(config)
+
+              print(f"PASS: resource selectors and routing {weight}%")
+          PY
+
+      - name: Validate NGINX configuration
+        run: |
+          set -euo pipefail
+          for weight in 0 10 50 100; do
+            docker run --rm \
+              -v "/tmp/nginx-$weight.conf:/etc/nginx/conf.d/default.conf:ro" \
+              nginx:1.28-alpine nginx -t
+          done
+
+      - name: Validation complete
+        run: echo "Phase 03 Canary validation passed"

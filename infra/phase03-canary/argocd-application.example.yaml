@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: barofit-phase03-canary
+  namespace: argocd
+spec:
+  project: phase03-canary
+  source:
+    repoURL: https://github.com/Barofit-team/barofit-infra.git
+    targetRevision: demo/phase03-eks-canary
+    path: infra/phase03-canary/chart
+    helm:
+      valueFiles:
+        - ../values-eks.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: barofit-phase03-canary
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
