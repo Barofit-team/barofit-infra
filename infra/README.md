@@ -197,3 +197,85 @@ analytics,report}-db`). Secrets Manager에 새 값을 등록할 땐, 그 값이 
 새 비밀번호로 바꾸고 싶으면 반드시 **같은 값으로 실제 RDS 계정도 같이 교체**한다(VPC 내부에서만
 접속 가능하므로 임시 Pod로 마스터 계정 접속 후 `ALTER ROLE <svc>_user PASSWORD '...'` 실행 →
 Secrets Manager 값 갱신 → `kubectl get externalsecret -n barofit`으로 재동기화 확인, 순서로).
+
+## 9. (prod 전용) EKS API Public Access CIDR 관리
+
+로컬에서 `kubectl`/`helm`으로 `barofit-prod` EKS API에 접근하려면 접속 IP가
+`eks_public_access_cidrs`(`infra/terraform/environments/prod/eks_variables.tf`)에 등록돼 있어야 한다.
+IAM 인증(EKS Access Entry)은 이와 별개로 필요하다.
+
+**관리 원칙**
+
+- 이 레포는 공개 저장소다. **실제 IP 목록은 Git에 올리지 않는다.** 값은 로컬 `terraform.tfvars`
+  (gitignore 대상)로 주입하고, 형식은 `terraform.tfvars.example`을 참고한다.
+- **최신 CIDR 목록의 원본은 팀 내부 비공개 채널**이다. 목록을 바꾼 사람은 apply 직후 그곳에 갱신된 전체
+  목록을 공유한다.
+- Terraform은 이 변수를 목록 전체로 덮어쓴다. 오래된 로컬 tfvars로 apply하면 다른 팀원의 IP가 **삭제**되므로,
+  변경 전 항상 실제 값을 먼저 확인한다.
+
+```bash
+aws eks describe-cluster --name barofit-prod --region ap-northeast-2 \
+  --query 'cluster.resourcesVpcConfig.publicAccessCidrs' --output json
+```
+
+**IP 추가 절차**
+
+1. 위 명령으로 현재 목록을 확인하고, 비공개 채널의 목록과 일치하는지 대조한다.
+2. **기존 항목을 모두 유지한 채** 신규 IP를 `/32`로 추가한다(`0.0.0.0/0`은 validation으로 거부됨).
+3. `terraform plan`으로 `aws_eks_cluster.main`의 `public_access_cidrs`에 추가 항목만 있는지, 다른 리소스
+   변경이 없는지 확인한다. `-out`으로 plan을 저장하고, 검토한 그 plan 파일로만 `terraform apply`한다.
+   (plan 파일에는 민감 정보가 들어갈 수 있으므로 레포 밖 임시 디렉터리에 두고 적용 후 삭제한다.)
+4. 적용 후 `describe-cluster`로 반영을 확인하고, 갱신된 전체 목록을 비공개 채널에 공유한다.
+
+**`-target` 사용에 대해**
+
+`-target=aws_eks_cluster.main`은 **접근 복구 같은 예외 상황에서만** 쓴다. 이 경우에도 먼저 `-target` 없이
+전체 plan을 실행해 대상 외 리소스에 의도치 않은 변경이 없는지 확인한 뒤 사용한다. 일상적인 변경은
+`-target` 없이 진행한다.
+
+> 참고: `-target` 없는 전체 plan에서 `aws_iam_role.lbc`의 `assume_role_policy`가 `(known after apply)`로
+> 표시될 수 있다. 정책 문서가 `aws_eks_cluster.main.arn`을 참조해 클러스터 변경이 있을 때 읽기가 apply
+> 시점으로 미뤄지기 때문이며, 정책 내용이 바뀌는 것은 아니다.
+
+## 10. (prod 전용) Cluster Autoscaler
+
+2026-12-02 노드 pod 슬롯 고갈 사고(여러 서비스가 동시에 롤링되며 노드그룹이 고정 4대라 스케줄링이
+영구 교착된 사건) 재발 방지로 도입. IAM 정책/역할/Pod Identity Association은
+`infra/terraform/environments/prod/eks_cluster_autoscaler_iam.tf`에서 관리하고, 노드그룹
+`max_size`(4→6)와 auto-discovery 태그(`k8s.io/cluster-autoscaler/enabled`,
+`k8s.io/cluster-autoscaler/barofit-prod`)는 `eks_node_group.tf`에 반영돼 있다. ESO/LBC와 동일하게
+컨트롤러 자체는 이 레포에 코드로 두지 않고 1회성 운영 명령으로 설치한다.
+
+```bash
+helm repo add autoscaler https://kubernetes.github.io/autoscaler
+helm repo update autoscaler
+helm install cluster-autoscaler autoscaler/cluster-autoscaler \
+  --kube-context <barofit-prod kubeconfig context> \
+  -n kube-system \
+  --set autoDiscovery.clusterName=barofit-prod \
+  --set awsRegion=ap-northeast-2 \
+  --set rbac.serviceAccount.name=cluster-autoscaler \
+  --set rbac.serviceAccount.create=true \
+  --set extraArgs.balance-similar-node-groups=true \
+  --set extraArgs.skip-nodes-with-system-pods=false
+```
+
+`rbac.serviceAccount.name=cluster-autoscaler`를 명시적으로 고정해
+`eks_cluster_autoscaler_iam.tf`의 `aws_eks_pod_identity_association`(namespace `kube-system`,
+service account `cluster-autoscaler`)과 이름이 정확히 일치하도록 한다.
+
+**business-hours Lambda(`infra/scheduling/`)와의 관계**: 이 Lambda는 매일 아침 min/desired만
+`max(기존값, START_*)`로 올리고 저녁엔 무조건 0으로 내린다 — `max_size`는 건드리지 않으며, Terraform의
+`ignore_changes`도 min/desired에만 걸려 있어 둘 다 Cluster Autoscaler의 `max_size` 상향과 충돌하지
+않는다. Cluster Autoscaler는 ASG의 `min_size`(4) 아래로는 스케일다운하지 않으므로, 평상시엔 지금과
+동일한 4대로 유지되다가 롤링 배포 등으로 Pending이 생길 때만 최대 6대까지 늘고 여유가 생기면 다시
+4대로 돌아간다.
+
+**설치 후 확인**:
+```bash
+kubectl get pods -n kube-system -l app.kubernetes.io/name=cluster-autoscaler
+kubectl logs -n kube-system deploy/cluster-autoscaler-aws-cluster-autoscaler | tail -50
+```
+`kubectl -n kube-system logs`에서 `Scale-up: setting group ... size to N` 로그가 찍히는지, 의도적으로
+Pending을 유발했을 때(예: 레플리카 일시 과다 확장) 노드가 자동으로 늘고 여유가 생기면 다시 줄어드는지로
+동작을 검증한다.
