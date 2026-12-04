@@ -96,7 +96,7 @@
         {
           "alert": "BarofitPostgresExporterDown",
           "expr": "pg_up{namespace=\"barofit\"} == 0",
-          "for": "1m",
+          "for": "30s",
           "labels": {
             "severity": "critical",
             "team": "barofit"
@@ -105,7 +105,7 @@
             "summary": "PostgreSQL exporter DB 연결 실패",
             "description": "RDS 가동 상태·네트워크·exporter 인증 정보를 확인하세요.",
             "dashboard_url": "https://grafana.barofit.cloud/d/barofit-services",
-            "observed_value": "exporter의 DB 연결 실패가 1분 이상 지속"
+            "observed_value": "exporter의 DB 연결 실패가 30초 이상 지속"
           }
         },
         {

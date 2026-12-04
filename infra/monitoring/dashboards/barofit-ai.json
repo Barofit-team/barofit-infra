@@ -551,13 +551,13 @@
       },
       {
         "name": "pod",
-        "label": "Workout 서버 Pod",
+        "label": "Workout / Report 서버 Pod",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "query": "label_values(kube_pod_info{namespace=~\"$namespace\",pod=~\"workout-service-.*\"}, pod)",
+        "query": "label_values(kube_pod_info{namespace=~\"$namespace\",pod=~\"(workout|report)-service-.*\"}, pod)",
         "refresh": 1,
         "multi": true,
         "includeAll": true,
