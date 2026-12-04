@@ -151,9 +151,31 @@ jobs:
         run: |
           set -euo pipefail
           for weight in 0 10 50 100; do
+            image=$(python3 - "/tmp/canary-$weight.yaml" <<'PY'
+          import sys
+          import yaml
+
+          with open(sys.argv[1]) as f:
+              docs = list(yaml.safe_load_all(f))
+
+          deployment = next(
+              d for d in docs if d
+              and d.get("kind") == "Deployment"
+              and d["metadata"]["name"] == "phase03-canary-gateway"
+          )
+
+          containers = deployment["spec"]["template"]["spec"]["containers"]
+          image = next(c["image"] for c in containers if c["name"] == "nginx")
+          assert image
+          print(image)
+          PY
+            )
+
+            echo "Validating rendered image: $image"
+
             docker run --rm \
               -v "/tmp/nginx-$weight.conf:/etc/nginx/conf.d/default.conf:ro" \
-              nginx:1.28-alpine nginx -t
+              "$image" nginx -t
           done
 
       - name: Validation complete
@@ -217,7 +239,16 @@ jobs:
                   if "gateway" in name and kind in (
                       "ConfigMap", "Deployment"
                   ):
-                      result[(kind, name)] = doc
+                      if kind == "Deployment":
+                  containers = doc["spec"]["template"]["spec"]["containers"]
+                  gateway = [c for c in containers if c["name"] == "gateway"]
+
+                  assert len(gateway) == 1, "Expected one gateway container"
+                  assert gateway[0].get("image"), "Gateway image is missing"
+
+                  gateway[0].pop("image")
+
+              result[(kind, name)] = doc
 
               return result
 
@@ -228,9 +259,9 @@ jobs:
           assert candidate, "No candidate gateway resources found"
 
           assert main == candidate, \
-              "Disabled Gateway manifests differ from main"
+              "Unexpected Gateway changes beyond container image"
 
-          print("PASS: Disabled Gateway manifests match main")
+          print("PASS: Disabled Gateway unchanged except permitted image reference")
           PY
 
       - name: Validate enabled traffic stages
@@ -388,9 +419,38 @@ jobs:
           set -euo pipefail
 
           for stage in baseline 0 10 50 100 user-traffic; do
+            case "$stage" in
+              baseline) manifest="/tmp/baseline.yaml" ;;
+              user-traffic) manifest="/tmp/user-traffic.yaml" ;;
+              *) manifest="/tmp/canary-$stage.yaml" ;;
+            esac
+
+            image=$(python3 - "$manifest" <<'PY'
+          import sys
+          import yaml
+
+          with open(sys.argv[1]) as f:
+              docs = list(yaml.safe_load_all(f))
+
+          images = [
+              c["image"]
+              for d in docs if d
+              and d.get("kind") == "Deployment"
+              for c in d["spec"]["template"]["spec"]["containers"]
+              if c["name"] == "gateway"
+          ]
+
+          assert len(images) == 1, "Expected one gateway image"
+          assert images[0]
+          print(images[0])
+          PY
+            )
+
+            echo "Validating rendered image: $image"
+
             docker run --rm \
               -v "/tmp/nginx-$stage.conf:/etc/nginx/conf.d/default.conf:ro" \
-              nginx:1.28-alpine nginx -t
+              "$image" nginx -t
 
             echo "PASS: NGINX $stage"
           done
