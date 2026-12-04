@@ -1,4 +1,4 @@
-canaryWeight: 0
+canaryWeight: 10
 resolverIp: 172.20.0.10
 gatewayImage: nginx:1.30.8@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 stable:
