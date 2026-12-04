@@ -203,6 +203,15 @@ jobs:
           helm template barofit infra/umbrella \
             --namespace barofit \
             -f infra/values-ecr-prod.yaml \
+            > /tmp/actual-production.yaml
+
+          helm template barofit infra/umbrella \
+            --namespace barofit \
+            -f infra/values-ecr-prod.yaml \
+            --set routine.canary.enabled=false \
+            --set gateway.routineCanary.enabled=false \
+            --set gateway.routineCanary.weight=0 \
+            --set gateway.routineCanary.routeUserTraffic=false \
             > /tmp/baseline.yaml
 
       - name: Compare disabled Gateway with base revision
@@ -218,6 +227,10 @@ jobs:
           helm template barofit /tmp/main-baseline/infra/umbrella \
             --namespace barofit \
             -f /tmp/main-baseline/infra/values-ecr-prod.yaml \
+            --set routine.canary.enabled=false \
+            --set gateway.routineCanary.enabled=false \
+            --set gateway.routineCanary.weight=0 \
+            --set gateway.routineCanary.routeUserTraffic=false \
             > /tmp/main-baseline.yaml
 
           python3 - <<'PY'
@@ -299,8 +312,10 @@ jobs:
           if helm template barofit infra/umbrella \
             --namespace barofit \
             -f infra/values-ecr-prod.yaml \
+            --set routine.canary.enabled=false \
             --set gateway.routineCanary.enabled=true \
-            --set gateway.routineCanary.weight=10; then
+            --set gateway.routineCanary.weight=10 \
+            --set gateway.routineCanary.routeUserTraffic=false; then
             echo "FAIL: Unsafe routing accepted"
             exit 1
           fi
@@ -342,7 +357,84 @@ jobs:
           with open("/tmp/nginx-baseline.conf", "w") as f:
               f.write(base_config)
 
-          print("PASS: Canary disabled by default")
+          print("PASS: Explicit disabled baseline")
+
+          with open("infra/values-ecr-prod.yaml") as f:
+              values = yaml.safe_load(f)
+
+          actual = load("/tmp/actual-production.yaml")
+          actual_config = find(
+              actual, "ConfigMap", "gateway-nginx-conf"
+          )["data"]["default.conf"]
+
+          canary_values = values.get("routine", {}).get("canary", {})
+          routing = values.get("gateway", {}).get("routineCanary", {})
+          canary_enabled = canary_values.get("enabled", False)
+          routing_enabled = routing.get("enabled", False)
+          user_traffic = routing.get("routeUserTraffic", False)
+          weight = int(routing.get("weight", 0))
+
+          assert 0 <= weight <= 100
+
+          actual_canaries = [
+              d for d in actual
+              if d["kind"] == "Deployment"
+              and d["metadata"]["name"] == "routine-service-canary"
+          ]
+
+          assert len(actual_canaries) == int(canary_enabled)
+
+          if canary_enabled:
+              deployment = actual_canaries[0]
+              containers = deployment["spec"]["template"]["spec"]["containers"]
+              image = next(c["image"] for c in containers if c["name"] == "routine")
+              expected_tag = str(canary_values["imageTag"])
+              assert image.endswith(":" + expected_tag)
+              assert deployment["spec"]["replicas"] == canary_values.get("replicaCount", 1)
+
+              service = find(actual, "Service", "routine-service-canary")
+              stable = find(actual, "Deployment", "routine-service")
+              stable_service = find(actual, "Service", "routine-service")
+
+              labels = deployment["spec"]["template"]["metadata"]["labels"]
+              stable_labels = stable["spec"]["template"]["metadata"]["labels"]
+              selector = service["spec"]["selector"]
+
+              assert selector
+              assert stable_service["spec"]["selector"]
+              assert all(labels.get(k) == v for k, v in selector.items())
+              assert not all(stable_labels.get(k) == v for k, v in selector.items())
+              assert not all(
+                  labels.get(k) == v
+                  for k, v in stable_service["spec"]["selector"].items()
+              )
+
+          if routing_enabled:
+              assert canary_enabled
+              assert "X-Barofit-Track" in actual_config
+              assert "proxy_pass $routine_backend/readyz;" in actual_config
+
+              if weight == 0:
+                  assert "default stable;" in actual_config
+              elif weight == 100:
+                  assert "default canary;" in actual_config
+              else:
+                  assert f"{weight}% canary;" in actual_config
+          else:
+              assert weight == 0
+              assert not user_traffic
+              assert "X-Barofit-Track" not in actual_config
+
+          if user_traffic:
+              assert routing_enabled
+              assert "proxy_pass $routine_backend$request_uri;" in actual_config
+          else:
+              assert "proxy_pass $routine$request_uri;" in actual_config
+
+          with open("/tmp/nginx-actual.conf", "w") as f:
+              f.write(actual_config)
+
+          print("PASS: Actual production configuration")
 
           for weight in (0, 10, 50, 100):
               docs = load(f"/tmp/canary-{weight}.yaml")
@@ -418,9 +510,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          for stage in baseline 0 10 50 100 user-traffic; do
+          for stage in baseline actual 0 10 50 100 user-traffic; do
             case "$stage" in
               baseline) manifest="/tmp/baseline.yaml" ;;
+              actual) manifest="/tmp/actual-production.yaml" ;;
               user-traffic) manifest="/tmp/user-traffic.yaml" ;;
               *) manifest="/tmp/canary-$stage.yaml" ;;
             esac
