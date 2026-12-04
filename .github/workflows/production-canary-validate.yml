@@ -41,6 +41,55 @@ jobs:
             -f infra/values-ecr-prod.yaml \
             > /tmp/baseline.yaml
 
+      - name: Compare disabled Gateway with main
+        run: |
+          set -euo pipefail
+
+          git fetch origin main
+          git worktree add --detach /tmp/main-baseline FETCH_HEAD
+
+          helm dependency update /tmp/main-baseline/infra/umbrella
+
+          helm template barofit /tmp/main-baseline/infra/umbrella \
+            --namespace barofit \
+            -f /tmp/main-baseline/infra/values-ecr-prod.yaml \
+            > /tmp/main-baseline.yaml
+
+          python3 - <<'PY'
+          import yaml
+
+          def gateway_resources(path):
+              with open(path) as f:
+                  docs = list(yaml.safe_load_all(f))
+
+              result = {}
+
+              for doc in docs:
+                  if not isinstance(doc, dict):
+                      continue
+
+                  name = doc.get("metadata", {}).get("name", "")
+                  kind = doc.get("kind", "")
+
+                  if "gateway" in name and kind in (
+                      "ConfigMap", "Deployment"
+                  ):
+                      result[(kind, name)] = doc
+
+              return result
+
+          main = gateway_resources("/tmp/main-baseline.yaml")
+          candidate = gateway_resources("/tmp/baseline.yaml")
+
+          assert main, "No baseline gateway resources found"
+          assert candidate, "No candidate gateway resources found"
+
+          assert main == candidate, \
+              "Disabled Gateway manifests differ from main"
+
+          print("PASS: Disabled Gateway manifests match main")
+          PY
+
       - name: Validate enabled traffic stages
         run: |
           set -euo pipefail
