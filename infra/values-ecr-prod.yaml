@@ -31,7 +31,7 @@ report:
     SPRING_DATASOURCE_URL: "jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit"
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report"
-    tag: "a958652"
+    tag: "2e2e8c0"
 # Production uses an external database.
 # Do not deploy the in-cluster PostgreSQL chart.
 postgres:
