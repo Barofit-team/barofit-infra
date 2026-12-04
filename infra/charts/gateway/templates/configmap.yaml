@@ -102,12 +102,12 @@ data:
         }
         {{- end }}
 
+        {{- if and .Values.routineCanary.enabled .Values.routineCanary.routeUserTraffic }}
         location / {
-            {{- if and .Values.routineCanary.enabled .Values.routineCanary.routeUserTraffic }}
             proxy_pass $routine_backend$request_uri;
             proxy_next_upstream off;
-            {{- else }}
-            proxy_pass $routine$request_uri;
-            {{- end }}
         }
+        {{- else }}
+        location / { proxy_pass $routine$request_uri; }
+        {{- end }}
     }
