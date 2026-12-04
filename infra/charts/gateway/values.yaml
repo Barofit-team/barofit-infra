@@ -13,7 +13,11 @@ autoscaling:
 
 image:
   repository: nginx
-  tag: "1.28-alpine"
+  # 1.28은 nginx.org에서 legacy로 분류되고 이후 보안 수정이 없어, 현재 stable(1.30.x)로 올린다.
+  tag: "1.30.8-alpine"
+  # OCI index digest(멀티 아키텍처). linux/amd64 child는 sha256:0616b208d25086f7a903e993626c56193787307fec4423bf7d3ce77194d2b1c5 (Trivy 검사 대상)
+  # 비우면 기존처럼 repository:tag로 배포된다.
+  digest: "sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3"
   pullPolicy: IfNotPresent
 
 service:

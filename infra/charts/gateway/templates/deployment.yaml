@@ -21,7 +21,12 @@ spec:
     spec:
       containers:
         - name: gateway
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          {{- with .Values.image.digest }}
+          {{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .) }}
+          {{- fail "image.digest must be sha256:<64 hex>" }}
+          {{- end }}
+          {{- end }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ with .Values.image.digest }}@{{ . }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
