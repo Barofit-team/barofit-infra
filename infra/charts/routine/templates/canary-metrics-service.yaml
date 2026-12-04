@@ -1,0 +1,18 @@
+{{- if and .Values.canary.enabled .Values.monitoring.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "routine.name" . }}-canary-metrics
+  labels:
+    barofit.io/metrics: application
+    app.kubernetes.io/name: {{ include "routine.name" . }}-canary
+    barofit.io/track: canary
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: {{ include "routine.name" . }}-canary
+  ports:
+    - name: metrics
+      port: {{ .Values.monitoring.port }}
+      targetPort: metrics
+{{- end }}

@@ -36,3 +36,9 @@ resources:
 
 # Spring health probe alias remains on application port with separate management listener.
 upstreamHealthPath: /readyz
+
+# Disabled by default. Enable only after deployment approval.
+routineCanary:
+  enabled: false
+  weight: 0
+  routeUserTraffic: false
