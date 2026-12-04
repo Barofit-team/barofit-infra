@@ -240,15 +240,15 @@ jobs:
                       "ConfigMap", "Deployment"
                   ):
                       if kind == "Deployment":
-                  containers = doc["spec"]["template"]["spec"]["containers"]
-                  gateway = [c for c in containers if c["name"] == "gateway"]
+                          containers = doc["spec"]["template"]["spec"]["containers"]
+                          gateway = [c for c in containers if c["name"] == "gateway"]
 
-                  assert len(gateway) == 1, "Expected one gateway container"
-                  assert gateway[0].get("image"), "Gateway image is missing"
+                          assert len(gateway) == 1, "Expected one gateway container"
+                          assert gateway[0].get("image"), "Gateway image is missing"
 
-                  gateway[0].pop("image")
+                          gateway[0].pop("image")
 
-              result[(kind, name)] = doc
+                      result[(kind, name)] = doc
 
               return result
 
