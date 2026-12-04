@@ -1,0 +1,37 @@
+canaryWeight: 0
+resolverIp: 172.20.0.10
+gatewayImage: nginx:1.30.8@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+stable:
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+  image:
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
+    pullPolicy: Always
+    tag: '7437556'
+  config:
+    DB_URL: jdbc:postgresql://phase03-postgres:5432/phase03_routine
+    IDENTITY_BASE_URL: http://127.0.0.1:18081
+    WORKOUT_BASE_URL: http://127.0.0.1:18082
+  secrets:
+    postgresSecretName: phase03-routine-app-db
+    jwtSecretName: phase03-jwt-public
+    jwtIncludePrivateKey: false
+  nameOverride: phase03-routine-stable
+canary:
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+  image:
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
+    pullPolicy: Always
+    tag: 6be82f1
+  config:
+    DB_URL: jdbc:postgresql://phase03-postgres:5432/phase03_routine
+    IDENTITY_BASE_URL: http://127.0.0.1:18081
+    WORKOUT_BASE_URL: http://127.0.0.1:18082
+  secrets:
+    postgresSecretName: phase03-routine-app-db
+    jwtSecretName: phase03-jwt-public
+    jwtIncludePrivateKey: false
+  nameOverride: phase03-routine-canary
