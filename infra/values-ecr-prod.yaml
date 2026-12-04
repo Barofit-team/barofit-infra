@@ -9,6 +9,10 @@ identity:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-identity"
     tag: "653a389"
 routine:
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "7437556"
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine"
     tag: "6be82f1"
@@ -34,6 +38,10 @@ postgres:
   enabled: false
 # Match the verified live gateway configuration.
 gateway:
+  routineCanary:
+    enabled: true
+    weight: 0
+    routeUserTraffic: false
   resources:
     requests:
       cpu: 10m
