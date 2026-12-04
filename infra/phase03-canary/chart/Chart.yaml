@@ -1,0 +1,14 @@
+apiVersion: v2
+name: phase03-canary
+description: Isolated BaroFit Routine canary validation
+type: application
+version: 0.1.0
+dependencies:
+  - name: routine
+    alias: stable
+    version: "0.1.0"
+    repository: "file://../../charts/routine"
+  - name: routine
+    alias: canary
+    version: "0.1.0"
+    repository: "file://../../charts/routine"

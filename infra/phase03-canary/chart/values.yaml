@@ -1,0 +1,37 @@
+canaryWeight: 0
+resolverIp: ""
+gatewayImage: nginx:1.28-alpine
+
+stable:
+  nameOverride: phase03-routine-stable
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+  image:
+    repository: ""
+    tag: ""
+  config:
+    DB_URL: ""
+    IDENTITY_BASE_URL: ""
+    WORKOUT_BASE_URL: ""
+  secrets:
+    postgresSecretName: phase03-routine-db
+    jwtSecretName: phase03-jwt-public
+    jwtIncludePrivateKey: false
+
+canary:
+  nameOverride: phase03-routine-canary
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+  image:
+    repository: ""
+    tag: ""
+  config:
+    DB_URL: ""
+    IDENTITY_BASE_URL: ""
+    WORKOUT_BASE_URL: ""
+  secrets:
+    postgresSecretName: phase03-routine-db
+    jwtSecretName: phase03-jwt-public
+    jwtIncludePrivateKey: false
