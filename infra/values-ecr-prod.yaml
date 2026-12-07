@@ -15,7 +15,7 @@ routine:
     imageTag: "7437556"
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine"
-    tag: "6be82f1"
+    tag: "c789924"
 workout:
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout"
