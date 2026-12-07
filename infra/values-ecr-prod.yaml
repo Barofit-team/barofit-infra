@@ -7,7 +7,7 @@
 identity:
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-identity"
-    tag: "653a389"
+    tag: "94417e7"
 routine:
   canary:
     enabled: true
