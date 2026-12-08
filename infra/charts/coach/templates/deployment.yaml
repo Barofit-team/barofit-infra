@@ -5,10 +5,15 @@ metadata:
   labels:
     {{- include "coach.labels" . | nindent 4 }}
 spec:
+  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
-  # ReadWriteOnce PVC 및 SQLite 파일 잠금 충돌 방지를 위해 Recreate 전략을 사용한다.
+  {{- end }}
+  # 노드 pod 슬롯 서지 방지를 위해 다른 서비스와 동일한 RollingUpdate 전략을 사용한다.
   strategy:
-    type: Recreate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
   selector:
     matchLabels:
       {{- include "coach.selectorLabels" . | nindent 6 }}
@@ -19,8 +24,13 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
-      securityContext:
-        fsGroup: 1000
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "coach.selectorLabels" . | nindent 14 }}
       containers:
         - name: coach
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag | default "latest" }}"
@@ -39,11 +49,17 @@ spec:
             - secretRef:
                 name: {{ . }}
             {{- end }}
-          {{- if .Values.persistence.enabled }}
-          volumeMounts:
-            - name: coach-data
-              mountPath: {{ .Values.persistence.mountPath }}
-          {{- end }}
+          env:
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.postgresSecretName }}
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.postgresSecretName }}
+                  key: DB_PASSWORD
           startupProbe:
             timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
             httpGet:
@@ -67,9 +83,3 @@ spec:
             failureThreshold: 3
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-      {{- if .Values.persistence.enabled }}
-      volumes:
-        - name: coach-data
-          persistentVolumeClaim:
-            claimName: {{ include "coach.name" . }}-data
-      {{- end }}
