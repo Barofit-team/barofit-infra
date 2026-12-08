@@ -32,6 +32,10 @@ report:
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report"
     tag: "e2e93d9"
+coach:
+  image:
+    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach"
+    tag: "f618cf9"
 # Production uses an external database.
 # Do not deploy the in-cluster PostgreSQL chart.
 postgres:

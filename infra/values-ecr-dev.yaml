@@ -25,3 +25,8 @@ report:
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report"
     tag: "80c8f67"
+
+coach:
+  image:
+    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach"
+    tag: "f618cf9"

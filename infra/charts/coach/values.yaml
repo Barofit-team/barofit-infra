@@ -1,0 +1,73 @@
+nameOverride: coach-service
+
+# SQLite 영속성/사용량/멱등성 저장소 특성상 단일 replica + 단일 worker로 운용한다.
+replicaCount: 1
+
+global:
+  imageTag: ""
+
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8000
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+probe:
+  timeoutSeconds: 5
+  startupFailureThreshold: 30
+  path: /health
+  port: 8000
+
+persistence:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 1Gi
+  storageClassName: ""
+  mountPath: /app/data
+
+secrets:
+  # 기존 workout/report와 동일한 OpenAI LLM 시크릿(barofit/prod/openaillm)을 공유한다.
+  appSecretName: ""
+  extraSecretRefs:
+    - barofit-openaillm-secrets
+
+config:
+  # 주의: 현재 barofit-coach 내부 정책/팩토리(20+ 지점)가 APP_ENV=local을 전제로 동작한다.
+  # 아래 Live 보안 플래그(ENABLE_LIVE_BACKEND, USE_JWT_AUTH, APPROVED_ORIGIN 등)로 운영 보안을 강제한다.
+  APP_ENV: "local"
+  HOST: "0.0.0.0"
+  PORT: "8000"
+  ENABLE_LIVE_BACKEND: "true"
+  USE_MOCK_API: "false"
+  # 주의: 현재 live_backend_factory/auth_runtime/backend_agent_dependencies가
+  # use_mock_llm=true를 강제한다(false 시 503 차단). AI 팀의 Live LLM 승인 코드 반영 후 false로 전환.
+  USE_MOCK_LLM: "true"
+  LLM_PROVIDER: "openai"
+  LLM_MODEL: "gpt-4.1-mini"
+  GEMINI_API_KEY: ""
+  LLM_TIMEOUT: "30.0"
+  LLM_MAX_OUTPUT_TOKENS: "1500"
+  AGENT_MAX_ITERATIONS: "5"
+  USE_JWT_AUTH: "true"
+  USE_MCP_TOOLS: "true"
+  MCP_TIMEOUT: "15"
+  API_TIMEOUT: "10.0"
+  USE_PERSISTENT_SESSIONS: "true"
+  USE_USAGE_LIMITS: "true"
+  USE_IDEMPOTENCY: "true"
+  BAROFIT_API_BASE_URL: "https://api.barofit.cloud"
+  LIVE_BACKEND_APPROVED_ORIGIN: "https://api.barofit.cloud"
+  JWT_JWKS_URL: "https://api.barofit.cloud/.well-known/jwks.json"
+  LIVE_BACKEND_JWKS_URL: "https://api.barofit.cloud/.well-known/jwks.json"
+  JWT_ALLOW_LOCAL_HTTP: "false"
+  SESSION_DATABASE_PATH: "/app/data/chat_history.db"

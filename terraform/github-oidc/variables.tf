@@ -21,7 +21,8 @@ variable "services" {
     "routine",
     "workout",
     "analytics",
-    "report"
+    "report",
+    "coach"
   ]
 }
 
@@ -42,5 +43,6 @@ variable "service_repo_ids" {
     workout   = "1451043967"
     analytics = "1451044416"
     report    = "1451044684"
+    coach     = "1483200089"
   }
 }
