@@ -1,0 +1,6 @@
+apiVersion: v2
+name: coach
+description: Barofit AI Coach service (FastAPI + MCP)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

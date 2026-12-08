@@ -7,33 +7,45 @@
 identity:
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-identity"
-    tag: "cf31351"
+    tag: "94417e7"
 routine:
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "7437556"
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine"
-    tag: "7437556"
+    tag: "c789924"
 workout:
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout"
-    tag: "02da415"
+    tag: "8e2e75c"
 analytics:
   config:
     SPRING_DATASOURCE_URL: "jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit"
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-analytics"
-    tag: "b00a233"
+    tag: "b143117"
 report:
   config:
     SPRING_DATASOURCE_URL: "jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit"
   image:
     repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report"
-    tag: "d44ba85"
+    tag: "e2e93d9"
+coach:
+  image:
+    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach"
+    tag: "f618cf9"
 # Production uses an external database.
 # Do not deploy the in-cluster PostgreSQL chart.
 postgres:
   enabled: false
 # Match the verified live gateway configuration.
 gateway:
+  routineCanary:
+    enabled: true
+    weight: 0
+    routeUserTraffic: false
   resources:
     requests:
       cpu: 10m

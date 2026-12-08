@@ -43,7 +43,7 @@ jobs:
             -f infra/values-ecr-dev.yaml \
             > /tmp/barofit-rendered.yaml
 
-      - name: Verify five ECR images render with a real tag
+      - name: Verify six ECR images render with a real tag
         shell: bash
         run: |
           set -euo pipefail
@@ -52,7 +52,7 @@ jobs:
 
           # 태그는 ecr-publish.yml이 main에 push될 때마다 커밋 SHA로 갱신하므로 고정값을
           # 검증하지 않는다 — 레포지토리당 "뭔가 비어있지 않은 태그"가 붙어 있는지만 확인한다.
-          for SERVICE in identity routine workout analytics report; do
+          for SERVICE in identity routine workout analytics report coach; do
             IMAGE="${REGISTRY}/barofit-${SERVICE}"
 
             MATCH=$(grep -F "${IMAGE}:" /tmp/barofit-rendered.yaml | head -1 || true)
