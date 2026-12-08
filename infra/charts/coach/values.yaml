@@ -1,7 +1,15 @@
 nameOverride: coach-service
 
-# SQLite 영속성/사용량/멱등성 저장소 특성상 단일 replica + 단일 worker로 운용한다.
-replicaCount: 1
+replicaCount: 2
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
 
 global:
   imageTag: ""
@@ -28,16 +36,10 @@ probe:
   path: /health
   port: 8000
 
-persistence:
-  enabled: true
-  accessMode: ReadWriteOnce
-  size: 1Gi
-  storageClassName: ""
-  mountPath: /app/data
-
 secrets:
-  # 기존 workout/report와 동일한 OpenAI LLM 시크릿(barofit/prod/openaillm)을 공유한다.
+  postgresSecretName: coach-db-credentials
   appSecretName: ""
+  # 기존 workout/report와 동일한 OpenAI LLM 시크릿(barofit/prod/openaillm)을 공유한다.
   extraSecretRefs:
     - barofit-openaillm-secrets
 
@@ -70,4 +72,10 @@ config:
   JWT_JWKS_URL: "https://api.barofit.cloud/.well-known/jwks.json"
   LIVE_BACKEND_JWKS_URL: "https://api.barofit.cloud/.well-known/jwks.json"
   JWT_ALLOW_LOCAL_HTTP: "false"
-  SESSION_DATABASE_PATH: "/app/data/chat_history.db"
+  # AWS RDS PostgreSQL (coach_user의 기본 search_path = coach)
+  DB_HOST: "barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com"
+  DB_PORT: "5432"
+  DB_NAME: "barofit"
+  DB_SSLMODE: "require"
+  DB_POOL_MIN_SIZE: "1"
+  DB_POOL_MAX_SIZE: "4"
