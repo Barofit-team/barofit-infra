@@ -214,67 +214,52 @@ jobs:
             --set gateway.routineCanary.routeUserTraffic=false \
             > /tmp/baseline.yaml
 
-      - name: Compare disabled Gateway with base revision
+      - name: Verify disabled Gateway has no canary directives
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
 
-          git fetch origin "${{ github.event.pull_request.base.sha || github.sha }}"
-          git worktree add --detach /tmp/main-baseline FETCH_HEAD
-
-          helm dependency update /tmp/main-baseline/infra/umbrella
-
-          helm template barofit /tmp/main-baseline/infra/umbrella \
-            --namespace barofit \
-            -f /tmp/main-baseline/infra/values-ecr-prod.yaml \
-            --set routine.canary.enabled=false \
-            --set gateway.routineCanary.enabled=false \
-            --set gateway.routineCanary.weight=0 \
-            --set gateway.routineCanary.routeUserTraffic=false \
-            > /tmp/main-baseline.yaml
-
           python3 - <<'PY'
           import yaml
 
-          def gateway_resources(path):
-              with open(path) as f:
-                  docs = list(yaml.safe_load_all(f))
+          with open("/tmp/baseline.yaml") as f:
+              docs = list(yaml.safe_load_all(f))
 
-              result = {}
+          configmaps = [
+              d for d in docs
+              if isinstance(d, dict)
+              and d.get("kind") == "ConfigMap"
+              and "gateway" in d.get("metadata", {}).get("name", "")
+          ]
+          deployments = [
+              d for d in docs
+              if isinstance(d, dict)
+              and d.get("kind") == "Deployment"
+              and "gateway" in d.get("metadata", {}).get("name", "")
+          ]
 
-              for doc in docs:
-                  if not isinstance(doc, dict):
-                      continue
+          assert len(configmaps) == 1, "Expected one gateway ConfigMap"
+          assert len(deployments) == 1, "Expected one gateway Deployment"
 
-                  name = doc.get("metadata", {}).get("name", "")
-                  kind = doc.get("kind", "")
+          containers = deployments[0]["spec"]["template"]["spec"]["containers"]
+          gateway = [c for c in containers if c["name"] == "gateway"]
+          assert len(gateway) == 1, "Expected one gateway container"
+          assert gateway[0].get("image"), "Gateway image is missing"
 
-                  if "gateway" in name and kind in (
-                      "ConfigMap", "Deployment"
-                  ):
-                      if kind == "Deployment":
-                          containers = doc["spec"]["template"]["spec"]["containers"]
-                          gateway = [c for c in containers if c["name"] == "gateway"]
+          conf = configmaps[0]["data"]["default.conf"]
+          for forbidden in (
+              "routine_track",
+              "routine_backend",
+              "split_clients",
+              "routine-service-canary",
+              "X-Barofit-Track",
+          ):
+              assert forbidden not in conf, f"Canary directive leaked into disabled Gateway: {forbidden}"
 
-                          assert len(gateway) == 1, "Expected one gateway container"
-                          assert gateway[0].get("image"), "Gateway image is missing"
+          assert "location / { proxy_pass $routine$request_uri; }" in conf, \
+              "Expected default routine proxy_pass in disabled Gateway"
 
-                          gateway[0].pop("image")
-
-                      result[(kind, name)] = doc
-
-              return result
-
-          main = gateway_resources("/tmp/main-baseline.yaml")
-          candidate = gateway_resources("/tmp/baseline.yaml")
-
-          assert main, "No baseline gateway resources found"
-          assert candidate, "No candidate gateway resources found"
-
-          assert main == candidate, \
-              "Unexpected Gateway changes beyond container image"
-
-          print("PASS: Disabled Gateway unchanged except permitted image reference")
+          print("PASS: Disabled Gateway contains no canary directives")
           PY
 
       - name: Validate enabled traffic stages

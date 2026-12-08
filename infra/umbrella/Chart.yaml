@@ -20,6 +20,9 @@ dependencies:
   - name: report
     version: "0.1.0"
     repository: "file://../charts/report"
+  - name: coach
+    version: "0.1.0"
+    repository: "file://../charts/coach"
   - name: gateway
     version: "0.1.0"
     repository: "file://../charts/gateway"

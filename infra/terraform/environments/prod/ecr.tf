@@ -14,7 +14,8 @@ locals {
     "routine",
     "workout",
     "analytics",
-    "report"
+    "report",
+    "coach"
   ])
 
   ecr_max_image_count = 15
