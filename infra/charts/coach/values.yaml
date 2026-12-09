@@ -51,9 +51,7 @@ config:
   PORT: "8000"
   ENABLE_LIVE_BACKEND: "true"
   USE_MOCK_API: "false"
-  # 주의: 현재 live_backend_factory/auth_runtime/backend_agent_dependencies가
-  # use_mock_llm=true를 강제한다(false 시 503 차단). AI 팀의 Live LLM 승인 코드 반영 후 false로 전환.
-  USE_MOCK_LLM: "true"
+  USE_MOCK_LLM: "false"
   LLM_PROVIDER: "openai"
   LLM_MODEL: "gpt-4.1-mini"
   GEMINI_API_KEY: ""
