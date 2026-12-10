@@ -20,3 +20,22 @@ identity:
     PROFILE_IMAGE_S3_BUCKET: "barofit-profile-images"
     PROFILE_IMAGE_S3_REGION: "ap-northeast-2"
     PROFILE_IMAGE_PUBLIC_BASE_URL: "https://img.barofit.cloud"
+
+# SC-11: retain the DB pool budget; give CPU-bound session serialization/JIT headroom.
+# Uses existing node capacity. Service-specific production override only.
+workout:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 320Mi
+    limits:
+      cpu: "2"
+      memory: 512Mi
+  config:
+    JAVA_TOOL_OPTIONS: >-
+      -XX:MaxRAMPercentage=33
+      -XX:+UseSerialGC
+      -XX:ReservedCodeCacheSize=64m
+      -XX:MaxMetaspaceSize=112m
+      -Xss512k
+      -XX:+ExitOnOutOfMemoryError
