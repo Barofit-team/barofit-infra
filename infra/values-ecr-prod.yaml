@@ -1,55 +1,55 @@
 identity:
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-identity
-    tag: 94417e7
+    tag: "94417e7"
   canary:
     enabled: true
     replicaCount: 1
-    imageTag: 94417e7
+    imageTag: "94417e7"
 routine:
   canary:
     enabled: true
     replicaCount: 1
-    imageTag: ae207eb
+    imageTag: "ae207eb"
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
-    tag: ae207eb
+    tag: "ae207eb"
 workout:
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout
-    tag: 8e2e75c
+    tag: "8e2e75c"
   canary:
     enabled: true
     replicaCount: 1
-    imageTag: 8e2e75c
+    imageTag: "8e2e75c"
 analytics:
   config:
     SPRING_DATASOURCE_URL: jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-analytics
-    tag: b143117
+    tag: "b143117"
   canary:
     enabled: true
     replicaCount: 1
-    imageTag: b143117
+    imageTag: "b143117"
 report:
   config:
     SPRING_DATASOURCE_URL: jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report
-    tag: e2e93d9
+    tag: "e2e93d9"
   canary:
     enabled: true
     replicaCount: 1
-    imageTag: e2e93d9
+    imageTag: "e2e93d9"
 coach:
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach
-    tag: 59a0184
+    tag: "59a0184"
   canary:
     enabled: true
     replicaCount: 1
-    imageTag: 59a0184
+    imageTag: "59a0184"
 postgres:
   enabled: false
 gateway:
