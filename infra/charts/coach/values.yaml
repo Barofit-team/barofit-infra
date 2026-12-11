@@ -77,3 +77,9 @@ config:
   DB_SSLMODE: "require"
   DB_POOL_MIN_SIZE: "1"
   DB_POOL_MAX_SIZE: "4"
+
+# Canary deployment
+canary:
+  enabled: false
+  replicaCount: 1
+  imageTag: ""
