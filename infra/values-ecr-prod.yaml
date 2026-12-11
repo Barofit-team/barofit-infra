@@ -1,46 +1,57 @@
-# BaroFit ECR image configuration — production (barofit-prod ArgoCD Application, targetRevision: main)
-#
-# 서비스별 image.tag는 각 서비스 레포의 ecr-publish.yml이 main에 push될 때마다 자동으로
-# 이 파일에 커밋해서 갱신한다(커밋 SHA 7자리). 수동으로 건드리지 않는다 — 다음 자동 커밋에서
-# 덮어써진다. 최초값은 기존에 수동으로 올려둔 handoff 이미지 태그를 그대로 둔다.
-
 identity:
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-identity"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-identity
     tag: "94417e7"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "94417e7"
 routine:
   canary:
     enabled: true
     replicaCount: 1
     imageTag: "ae207eb"
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine"
-    tag: "c789924"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
+    tag: "ae207eb"
 workout:
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout
     tag: "8e2e75c"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "8e2e75c"
 analytics:
   config:
-    SPRING_DATASOURCE_URL: "jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit"
+    SPRING_DATASOURCE_URL: jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-analytics"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-analytics
     tag: "b143117"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "b143117"
 report:
   config:
-    SPRING_DATASOURCE_URL: "jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit"
+    SPRING_DATASOURCE_URL: jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report
     tag: "e2e93d9"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "e2e93d9"
 coach:
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach"
-    tag: "116bb78"
-# Production uses an external database.
-# Do not deploy the in-cluster PostgreSQL chart.
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach
+    tag: "59a0184"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "59a0184"
 postgres:
   enabled: false
-# Match the verified live gateway configuration.
 gateway:
   routineCanary:
     enabled: true
@@ -50,4 +61,25 @@ gateway:
     requests:
       cpu: 10m
   nginx:
-    resolverIp: "172.20.0.10"
+    resolverIp: 172.20.0.10
+  serviceCanary:
+    identity:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    workout:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    analytics:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    report:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    coach:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
