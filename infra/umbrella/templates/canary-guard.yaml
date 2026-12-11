@@ -16,3 +16,24 @@
 {{- if and $canary.enabled (ne .Release.Namespace "barofit") }}
 {{- fail "Production namespace required" }}
 {{- end }}
+
+{{- range $service, $routing := .Values.gateway.serviceCanary }}
+{{- $chart := index $.Values $service }}
+{{- $canary := $chart.canary }}
+{{- $weight := int $routing.weight }}
+{{- if or (lt $weight 0) (gt $weight 100) }}
+{{- fail (printf "Invalid canary weight: %s" $service) }}
+{{- end }}
+{{- if and $routing.enabled (not $canary.enabled) }}
+{{- fail (printf "Routing requires canary deployment: %s" $service) }}
+{{- end }}
+{{- if and (gt $weight 0) (not $routing.enabled) }}
+{{- fail (printf "Nonzero weight requires enabled routing: %s" $service) }}
+{{- end }}
+{{- if and $routing.routeUserTraffic (not $routing.enabled) }}
+{{- fail (printf "User traffic requires enabled routing: %s" $service) }}
+{{- end }}
+{{- if and $canary.enabled (ne $.Release.Namespace "barofit") }}
+{{- fail "Production namespace required" }}
+{{- end }}
+{{- end }}

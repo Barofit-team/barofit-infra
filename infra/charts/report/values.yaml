@@ -78,3 +78,9 @@ config:
 monitoring:
   enabled: true
   port: 9091
+
+# Canary deployment
+canary:
+  enabled: false
+  replicaCount: 1
+  imageTag: ""

@@ -46,3 +46,34 @@ routineCanary:
   enabled: false
   weight: 0
   routeUserTraffic: false
+
+serviceCanary:
+  identity:
+    enabled: false
+    weight: 0
+    routeUserTraffic: false
+    port: 8080
+
+  workout:
+    enabled: false
+    weight: 0
+    routeUserTraffic: false
+    port: 8080
+
+  analytics:
+    enabled: false
+    weight: 0
+    routeUserTraffic: false
+    port: 8080
+
+  report:
+    enabled: false
+    weight: 0
+    routeUserTraffic: false
+    port: 8080
+
+  coach:
+    enabled: false
+    weight: 0
+    routeUserTraffic: false
+    port: 8000

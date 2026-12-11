@@ -1,0 +1,93 @@
+{{- if .Values.canary.enabled }}
+{{- $tag := required "canary.imageTag is required" .Values.canary.imageTag }}
+{{- if eq $tag "latest" }}
+{{- fail "Canary requires explicit image version" }}
+{{- end }}
+{{- if ne .Release.Namespace "barofit" }}
+{{- fail "Canary requires barofit namespace" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "coach.name" . }}-canary
+  labels:
+    app.kubernetes.io/name: {{ include "coach.name" . }}-canary
+    barofit.io/track: canary
+spec:
+  replicas: {{ .Values.canary.replicaCount }}
+  # 노드 pod 슬롯 서지 방지를 위해 다른 서비스와 동일한 RollingUpdate 전략을 사용한다.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "coach.name" . }}-canary
+      barofit.io/track: canary
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "coach.name" . }}-canary
+        barofit.io/track: canary
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "coach.name" . }}-canary
+              barofit.io/track: canary
+      containers:
+        - name: coach
+          image: "{{ .Values.image.repository }}:{{ $tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "coach.name" . }}-config
+            {{- if .Values.secrets.appSecretName }}
+            - secretRef:
+                name: {{ .Values.secrets.appSecretName }}
+            {{- end }}
+            {{- range .Values.secrets.extraSecretRefs }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          env:
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.postgresSecretName }}
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.postgresSecretName }}
+                  key: DB_PASSWORD
+          startupProbe:
+            timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
+            httpGet:
+              path: {{ .Values.probe.path }}
+              port: {{ .Values.probe.port }}
+            periodSeconds: 5
+            failureThreshold: {{ .Values.probe.startupFailureThreshold }}
+          readinessProbe:
+            timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
+            httpGet:
+              path: {{ .Values.probe.path }}
+              port: {{ .Values.probe.port }}
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
+            httpGet:
+              path: {{ .Values.probe.path }}
+              port: {{ .Values.probe.port }}
+            periodSeconds: 15
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+{{- end }}
