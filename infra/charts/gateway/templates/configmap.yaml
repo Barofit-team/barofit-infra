@@ -44,6 +44,33 @@ data:
     }
     {{- end }}
 
+    {{- range $service, $cfg := .Values.serviceCanary }}
+    {{- if $cfg.enabled }}
+    {{- $weight := int $cfg.weight }}
+    {{- if or (lt $weight 0) (gt $weight 100) }}
+    {{- fail (printf "Invalid canary weight: %s" $service) }}
+    {{- end }}
+    {{- if eq $weight 0 }}
+    map $request_id ${{ $service }}_track {
+        default stable;
+    }
+    {{- else if eq $weight 100 }}
+    map $request_id ${{ $service }}_track {
+        default canary;
+    }
+    {{- else }}
+    split_clients "$request_id" ${{ $service }}_track {
+        {{ $weight }}% canary;
+        * stable;
+    }
+    {{- end }}
+    map ${{ $service }}_track ${{ $service }}_backend {
+        stable http://{{ $service }}-service.{{ $.Release.Namespace }}.svc.cluster.local:{{ $cfg.port }};
+        canary http://{{ $service }}-service-canary.{{ $.Release.Namespace }}.svc.cluster.local:{{ $cfg.port }};
+    }
+    {{- end }}
+    {{- end }}
+
     server {
         listen 8080;
         server_name _;
@@ -75,26 +102,26 @@ data:
         location = /identity/v3/api-docs { proxy_pass $identity/v3/api-docs; }
         location = /identity/actuator/health { proxy_pass $identity{{ .Values.upstreamHealthPath }}; }
         location ~ ^/(api/v1/(auth|users)(/|$)|\.well-known/jwks\.json$) {
-            proxy_pass $identity$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.identity.enabled .Values.serviceCanary.identity.routeUserTraffic }}$identity_backend{{ else }}$identity{{ end }}$request_uri;
         }
         location /ws/coaching {
-            proxy_pass $workout$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.workout.enabled .Values.serviceCanary.workout.routeUserTraffic }}$workout_backend{{ else }}$workout{{ end }}$request_uri;
             proxy_http_version 1.1;
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection "upgrade";
             proxy_read_timeout 120s;
         }
         location /api/v1/workout-sessions {
-            proxy_pass $workout$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.workout.enabled .Values.serviceCanary.workout.routeUserTraffic }}$workout_backend{{ else }}$workout{{ end }}$request_uri;
         }
         location = /workout/v3/api-docs { proxy_pass $workout/v3/api-docs; }
         location = /workout/actuator/health { proxy_pass $workout{{ .Values.upstreamHealthPath }}; }
         location ~ ^/api/v1/(workout-records|statistics|calendar)(/|$) {
-            proxy_pass $analytics$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.analytics.enabled .Values.serviceCanary.analytics.routeUserTraffic }}$analytics_backend{{ else }}$analytics{{ end }}$request_uri;
         }
-        location ~ ^/api/v1/reports(/|$) { proxy_pass $report$request_uri; }
+        location ~ ^/api/v1/reports(/|$) { proxy_pass {{ if and .Values.serviceCanary.report.enabled .Values.serviceCanary.report.routeUserTraffic }}$report_backend{{ else }}$report{{ end }}$request_uri; }
         location ~ ^/api/v1/chat(/|$) {
-            proxy_pass $coach$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.coach.enabled .Values.serviceCanary.coach.routeUserTraffic }}$coach_backend{{ else }}$coach{{ end }}$request_uri;
             proxy_http_version 1.1;
             proxy_set_header Connection "";
             proxy_buffering off;
@@ -143,6 +170,33 @@ metadata:
     {{- include "gateway.labels" . | nindent 4 }}
 data:
   default.conf: |
+    {{- range $service, $cfg := .Values.serviceCanary }}
+    {{- if $cfg.enabled }}
+    {{- $weight := int $cfg.weight }}
+    {{- if or (lt $weight 0) (gt $weight 100) }}
+    {{- fail (printf "Invalid canary weight: %s" $service) }}
+    {{- end }}
+    {{- if eq $weight 0 }}
+    map $request_id ${{ $service }}_track {
+        default stable;
+    }
+    {{- else if eq $weight 100 }}
+    map $request_id ${{ $service }}_track {
+        default canary;
+    }
+    {{- else }}
+    split_clients "$request_id" ${{ $service }}_track {
+        {{ $weight }}% canary;
+        * stable;
+    }
+    {{- end }}
+    map ${{ $service }}_track ${{ $service }}_backend {
+        stable http://{{ $service }}-service.{{ $.Release.Namespace }}.svc.cluster.local:{{ $cfg.port }};
+        canary http://{{ $service }}-service-canary.{{ $.Release.Namespace }}.svc.cluster.local:{{ $cfg.port }};
+    }
+    {{- end }}
+    {{- end }}
+
     server {
         listen 8080;
         server_name _;
@@ -174,26 +228,26 @@ data:
         location = /identity/v3/api-docs { proxy_pass $identity/v3/api-docs; }
         location = /identity/actuator/health { proxy_pass $identity{{ .Values.upstreamHealthPath }}; }
         location ~ ^/(api/v1/(auth|users)(/|$)|\.well-known/jwks\.json$) {
-            proxy_pass $identity$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.identity.enabled .Values.serviceCanary.identity.routeUserTraffic }}$identity_backend{{ else }}$identity{{ end }}$request_uri;
         }
         location /ws/coaching {
-            proxy_pass $workout$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.workout.enabled .Values.serviceCanary.workout.routeUserTraffic }}$workout_backend{{ else }}$workout{{ end }}$request_uri;
             proxy_http_version 1.1;
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection "upgrade";
             proxy_read_timeout 120s;
         }
         location /api/v1/workout-sessions {
-            proxy_pass $workout$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.workout.enabled .Values.serviceCanary.workout.routeUserTraffic }}$workout_backend{{ else }}$workout{{ end }}$request_uri;
         }
         location = /workout/v3/api-docs { proxy_pass $workout/v3/api-docs; }
         location = /workout/actuator/health { proxy_pass $workout{{ .Values.upstreamHealthPath }}; }
         location ~ ^/api/v1/(workout-records|statistics|calendar)(/|$) {
-            proxy_pass $analytics$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.analytics.enabled .Values.serviceCanary.analytics.routeUserTraffic }}$analytics_backend{{ else }}$analytics{{ end }}$request_uri;
         }
-        location ~ ^/api/v1/reports(/|$) { proxy_pass $report$request_uri; }
+        location ~ ^/api/v1/reports(/|$) { proxy_pass {{ if and .Values.serviceCanary.report.enabled .Values.serviceCanary.report.routeUserTraffic }}$report_backend{{ else }}$report{{ end }}$request_uri; }
         location ~ ^/api/v1/chat(/|$) {
-            proxy_pass $coach$request_uri;
+            proxy_pass {{ if and .Values.serviceCanary.coach.enabled .Values.serviceCanary.coach.routeUserTraffic }}$coach_backend{{ else }}$coach{{ end }}$request_uri;
             proxy_http_version 1.1;
             proxy_set_header Connection "";
             proxy_buffering off;
