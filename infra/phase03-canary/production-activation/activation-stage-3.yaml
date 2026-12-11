@@ -1,0 +1,56 @@
+routine:
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "ae207eb"
+coach:
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "59a0184"
+identity:
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "94417e7"
+workout:
+  canary:
+    enabled: false
+    replicaCount: 1
+    imageTag: "8e2e75c"
+analytics:
+  canary:
+    enabled: false
+    replicaCount: 1
+    imageTag: "b143117"
+report:
+  canary:
+    enabled: false
+    replicaCount: 1
+    imageTag: "e2e93d9"
+gateway:
+  routineCanary:
+    enabled: true
+    weight: 0
+    routeUserTraffic: false
+  serviceCanary:
+    coach:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    identity:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    workout:
+      enabled: false
+      weight: 0
+      routeUserTraffic: false
+    analytics:
+      enabled: false
+      weight: 0
+      routeUserTraffic: false
+    report:
+      enabled: false
+      weight: 0
+      routeUserTraffic: false
