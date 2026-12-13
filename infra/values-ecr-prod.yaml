@@ -22,6 +22,23 @@ workout:
     enabled: true
     replicaCount: 1
     imageTag: "8e2e75c"
+  # Active production overrides: Argo CD renders this file.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 320Mi
+    limits:
+      cpu: "2"
+      memory: 512Mi
+  config:
+    JAVA_TOOL_OPTIONS: >-
+      -XX:MaxRAMPercentage=33
+      -XX:+UseSerialGC
+      -XX:ReservedCodeCacheSize=64m
+      -XX:MaxMetaspaceSize=112m
+      -Xss512k
+      -XX:+ExitOnOutOfMemoryError
+
 analytics:
   config:
     SPRING_DATASOURCE_URL: jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit
