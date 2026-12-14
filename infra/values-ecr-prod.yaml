@@ -16,7 +16,7 @@ routine:
     imageTag: "ae207eb"
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
-    tag: "ae207eb"
+    tag: "e94da31"
 workout:
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout
