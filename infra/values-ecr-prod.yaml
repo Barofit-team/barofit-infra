@@ -20,7 +20,7 @@ routine:
 workout:
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout
-    tag: "71f07a0"
+    tag: "e466570"
   canary:
     enabled: true
     replicaCount: 1
