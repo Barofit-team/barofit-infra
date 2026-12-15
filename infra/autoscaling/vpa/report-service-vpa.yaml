@@ -1,0 +1,18 @@
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: report-service-vpa
+  namespace: barofit
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: report-service
+  updatePolicy:
+    updateMode: "Off"
+  resourcePolicy:
+    containerPolicies:
+      - containerName: "*"
+        controlledResources:
+          - memory
+        controlledValues: RequestsOnly
