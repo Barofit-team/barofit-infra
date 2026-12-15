@@ -25,7 +25,7 @@ workout:
         stabilizationWindowSeconds: 0
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout
-    tag: "e466570"
+    tag: "ab3e877"
   canary:
     enabled: true
     replicaCount: 1
