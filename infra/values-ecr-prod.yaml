@@ -29,7 +29,8 @@ workout:
   canary:
     enabled: true
     replicaCount: 1
-    imageTag: "8e2e75c"
+    # The previous canary image was removed from ECR; use the verified stable baseline.
+    imageTag: "ab3e877"
   # Active production overrides: Argo CD renders this file.
   resources:
     requests:
