@@ -57,6 +57,10 @@ spec:
                 name: {{ . }}
             {{- end }}
           env:
+            - name: DB_POOL_MIN_SIZE
+              value: {{ .Values.canary.dbPool.minSize | quote }}
+            - name: DB_POOL_MAX_SIZE
+              value: {{ .Values.canary.dbPool.maxSize | quote }}
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
