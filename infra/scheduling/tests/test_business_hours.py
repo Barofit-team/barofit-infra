@@ -17,21 +17,35 @@ class BusinessHoursTest(unittest.TestCase):
         boto.client = MagicMock(side_effect=lambda name: {'eks': self.eks, 'rds': self.rds}[name])
         self.environment = patch.dict(os.environ, {
             'CLUSTER_NAME': 'barofit-prod', 'NODEGROUP_NAME': 'barofit-prod-ng',
-            'DB_INSTANCE_ID': 'barofit-prod-postgres', 'START_MIN_SIZE': '1',
-            'START_DESIRED_SIZE': '1'})
+            'DB_INSTANCE_ID': 'barofit-prod-postgres', 'START_MIN_SIZE': '5',
+            'START_DESIRED_SIZE': '5'})
         self.environment.start()
         self.addCleanup(self.environment.stop)
         with patch.dict('sys.modules', {'boto3': boto}):
             spec = importlib.util.spec_from_file_location('schedule_handler', ROOT / 'handler.py')
             self.module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(self.module)
+        # Fake clock: the RDS wait must not really sleep for up to 240 seconds.
+        self.elapsed = 0
+        fake_time = MagicMock()
+        fake_time.monotonic.side_effect = lambda: self.elapsed
+        fake_time.sleep.side_effect = self.advance
+        time_patch = patch.object(self.module, 'time', fake_time)
+        time_patch.start()
+        self.addCleanup(time_patch.stop)
         self.eks.describe_nodegroup.return_value = {'nodegroup': {
-            'status': 'ACTIVE', 'scalingConfig': {'minSize': 1, 'maxSize': 2, 'desiredSize': 1}}}
+            'status': 'ACTIVE', 'scalingConfig': {'minSize': 5, 'maxSize': 6, 'desiredSize': 5}}}
         self.eks.update_nodegroup_config.return_value = {'update': {'id': 'update-id'}}
         self.database('available')
 
-    def database(self, status):
-        self.rds.describe_db_instances.return_value = {'DBInstances': [{'DBInstanceStatus': status}]}
+    def advance(self, seconds):
+        self.elapsed += seconds
+
+    def database(self, *statuses):
+        """Report each status in turn, then keep reporting the last one."""
+        remaining = list(statuses)
+        self.rds.describe_db_instances.side_effect = lambda **_: {'DBInstances': [{
+            'DBInstanceStatus': remaining.pop(0) if len(remaining) > 1 else remaining[0]}]}
 
     def at(self, hour, minute, action):
         clock = MagicMock()
@@ -52,6 +66,12 @@ class BusinessHoursTest(unittest.TestCase):
             self.assertEqual(p['FlexibleTimeWindow'], {'Mode': 'OFF'})
             self.assertEqual(p['State'], 'ENABLED')
 
+    def test_template_starts_five_nodes_and_outlives_database_wait(self):
+        t = json.loads((ROOT / 'business-hours.template.json').read_text())
+        self.assertEqual(t['Parameters']['StartMinSize']['Default'], 5)
+        self.assertEqual(t['Parameters']['StartDesiredSize']['Default'], 5)
+        self.assertEqual(t['Resources']['Function']['Properties']['Timeout'], 300)
+
     def test_start_is_idempotent_for_already_running_resources(self):
         result = self.at(8, 30, 'start')
         self.assertEqual(result['eks']['result'], 'unchanged')
@@ -60,11 +80,27 @@ class BusinessHoursTest(unittest.TestCase):
 
     def test_start_restores_nodes_and_stopped_database(self):
         self.eks.describe_nodegroup.return_value['nodegroup']['scalingConfig'].update(minSize=0, desiredSize=0)
-        self.database('stopped')
+        self.database('stopped', 'starting', 'available')
         self.at(8, 30, 'start')
         self.rds.start_db_instance.assert_called_once_with(DBInstanceIdentifier='barofit-prod-postgres')
         self.assertEqual(self.eks.update_nodegroup_config.call_args.kwargs['scalingConfig'],
-                         {'minSize': 1, 'desiredSize': 1})
+                         {'minSize': 5, 'desiredSize': 5})
+        self.assertEqual(self.elapsed, 10)
+
+    def test_database_wait_timeout_leaves_nodes_unchanged(self):
+        self.eks.describe_nodegroup.return_value['nodegroup']['scalingConfig'].update(minSize=0, desiredSize=0)
+        self.database('stopped', 'starting', 'configuring-enhanced-monitoring')
+        with self.assertRaisesRegex(RuntimeError, 'configuring-enhanced-monitoring'):
+            self.at(8, 30, 'start')
+        self.assertEqual(self.elapsed, 240)
+        self.eks.update_nodegroup_config.assert_not_called()
+
+    def test_start_refuses_to_exceed_node_group_maximum(self):
+        self.eks.describe_nodegroup.return_value['nodegroup']['scalingConfig'].update(
+            minSize=0, maxSize=4, desiredSize=0)
+        with self.assertRaisesRegex(RuntimeError, 'exceeds node group maximum'):
+            self.at(8, 30, 'start')
+        self.eks.update_nodegroup_config.assert_not_called()
 
     def test_stop_scales_to_zero_and_preserves_maximum(self):
         self.at(19, 0, 'stop')
@@ -85,10 +121,15 @@ class BusinessHoursTest(unittest.TestCase):
     def test_before_opening_start_is_skipped(self):
         self.assertEqual(self.at(8, 29, 'start')['result'], 'skipped_outside_action_window')
 
-    def test_start_preserves_manual_capacity_increase(self):
-        self.eks.describe_nodegroup.return_value['nodegroup']['scalingConfig']['desiredSize'] = 2
+    def test_start_preserves_autoscaler_capacity_increase(self):
+        scaling = self.eks.describe_nodegroup.return_value['nodegroup']['scalingConfig']
+        scaling['desiredSize'] = 6
         self.at(9, 0, 'start')
         self.eks.update_nodegroup_config.assert_not_called()
+        scaling['minSize'] = 0
+        self.at(9, 0, 'start')
+        self.assertEqual(self.eks.update_nodegroup_config.call_args.kwargs['scalingConfig'],
+                         {'minSize': 5, 'desiredSize': 6})
 
     def test_failed_node_update_does_not_stop_database(self):
         self.eks.describe_nodegroup.return_value['nodegroup']['status'] = 'UPDATING'

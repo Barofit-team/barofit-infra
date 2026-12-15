@@ -267,9 +267,19 @@ service account `cluster-autoscaler`)과 이름이 정확히 일치하도록 한
 **business-hours Lambda(`infra/scheduling/`)와의 관계**: 이 Lambda는 매일 아침 min/desired만
 `max(기존값, START_*)`로 올리고 저녁엔 무조건 0으로 내린다 — `max_size`는 건드리지 않으며, Terraform의
 `ignore_changes`도 min/desired에만 걸려 있어 둘 다 Cluster Autoscaler의 `max_size` 상향과 충돌하지
-않는다. Cluster Autoscaler는 ASG의 `min_size`(4) 아래로는 스케일다운하지 않으므로, 평상시엔 지금과
-동일한 4대로 유지되다가 롤링 배포 등으로 Pending이 생길 때만 최대 6대까지 늘고 여유가 생기면 다시
-4대로 돌아간다.
+않는다. Cluster Autoscaler는 ASG의 `min_size`(5) 아래로는 스케일다운하지 않으므로, 업무시간에는
+5대로 유지되다가 롤링 배포 등으로 Pending이 생길 때만 최대 6대까지 늘고 여유가 생기면 다시 5대로
+돌아간다.
+
+**시작 노드 수 변경**: 운영값은 CloudFormation 스택 `barofit-business-hours`의 `StartMinSize`/
+`StartDesiredSize`(저장소 기준 5/5)가 정한다. Terraform의 min/desired는 신규 생성용 기본값이라 바꿔도 운영에
+반영되지 않는다.
+
+- Lambda 코드·환경변수를 콘솔에서 직접 바꾸지 않는다. `handler.py`와 템플릿의 `ZipFile`을 같이 고치고
+  `python3 -m unittest discover -s infra/scheduling/tests`로 확인한다.
+- PR을 merge해도 운영에 자동 반영되지 않는다. change set을 만들어 `Function`만 교체 없이 변경되는지
+  확인한 뒤 실행한다. 스케줄이나 IAM Role이 포함되면 중단한다.
+- 기존 스택은 이전 파라미터 값을 유지할 수 있으므로 `StartMinSize`/`StartDesiredSize`를 직접 지정한다.
 
 **설치 후 확인**:
 ```bash
