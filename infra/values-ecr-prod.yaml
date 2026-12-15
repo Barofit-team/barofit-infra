@@ -39,6 +39,8 @@ workout:
       cpu: "2"
       memory: 512Mi
   config:
+    # Keep the existing four-connection cap ready before short completion bursts.
+    SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "4"
     JAVA_TOOL_OPTIONS: >-
       -XX:MaxRAMPercentage=33 -XX:+UseSerialGC -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=112m -Xss512k -XX:+ExitOnOutOfMemoryError
 analytics:
@@ -57,6 +59,9 @@ report:
       scaleUp:
         stabilizationWindowSeconds: 0
   config:
+    # Avoid creating three physical connections on the first report burst.
+    # Maximum pool size remains four; no increase to the RDS peak connection budget.
+    SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "4"
     SPRING_DATASOURCE_URL: jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report
