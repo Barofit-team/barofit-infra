@@ -62,7 +62,7 @@ spec:
                 name: {{ . }}
             {{- end }}
           env:
-            # Stable deployment owns migrations. Canary only validates the existing schema.
+            # Canary does not own migrations; it validates the already deployed schema.
             # PostgreSQL Flyway locking needs more than the canary's single connection.
             - name: SPRING_FLYWAY_ENABLED
               value: "false"
