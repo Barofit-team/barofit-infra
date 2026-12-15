@@ -62,10 +62,6 @@ spec:
                 name: {{ . }}
             {{- end }}
           env:
-            # Canary does not own migrations; it validates the already deployed schema.
-            # PostgreSQL Flyway locking needs more than the canary's single connection.
-            - name: SPRING_FLYWAY_ENABLED
-              value: "false"
             - name: SPRING_DATASOURCE_HIKARI_MINIMUMIDLE
               value: {{ .Values.canary.dbPool.minSize | quote }}
             - name: SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE

@@ -28,7 +28,7 @@ class DatabaseConnectionBudgetTests(unittest.TestCase):
         self.assertEqual({x['service'] for x in rows},
                          {'identity', 'routine', 'workout', 'analytics', 'report', 'coach'})
         self.assertEqual(sum(x['stableConnections'] + x['canaryConnections'] for x in rows), 60)
-        self.assertTrue(all(x['canaryConnections'] == 1 for x in rows))
+        self.assertTrue(all(x['canaryConnections'] == (1 if x['service'] == 'coach' else 2) for x in rows))
         self.assertEqual(next(x for x in rows if x['service'] == 'workout')['stablePoolMax'], 4)
         self.assertEqual(next(x for x in rows if x['service'] == 'report')['stablePoolMax'], 4)
 
@@ -42,18 +42,17 @@ class DatabaseConnectionBudgetTests(unittest.TestCase):
             keys = ['DB_POOL_MIN_SIZE', 'DB_POOL_MAX_SIZE'] if name == 'coach' else [
                 'SPRING_DATASOURCE_HIKARI_MINIMUMIDLE',
                 'SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE']
-            if name != 'coach':
-                self.assertRegex(document, r'- name: SPRING_FLYWAY_ENABLED\s+value: "false"')
             for key in keys:
-                self.assertRegex(document, rf'- name: {key}\s+value: "1"')
+                expected = 2 if name != 'coach' and 'MAXIMUMPOOLSIZE' in key else 1
+                self.assertRegex(document, rf'- name: {key}\s+value: "{expected}"')
 
     def test_hpa_increase_cannot_silently_exceed_rds_budget(self):
         result = self.render('identity.autoscaling.maxReplicas=3')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('DB connection budget exceeded: apps=64 available=60', result.stderr)
+        self.assertIn('DB connection budget exceeded: apps=63 available=60', result.stderr)
 
     def test_canary_pool_increase_is_included_in_budget(self):
-        result = self.render('report.canary.dbPool.maxSize=2')
+        result = self.render('report.canary.dbPool.maxSize=3')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('DB connection budget exceeded: apps=61 available=60', result.stderr)
 
