@@ -42,6 +42,8 @@ class DatabaseConnectionBudgetTests(unittest.TestCase):
             keys = ['DB_POOL_MIN_SIZE', 'DB_POOL_MAX_SIZE'] if name == 'coach' else [
                 'SPRING_DATASOURCE_HIKARI_MINIMUMIDLE',
                 'SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE']
+            if name != 'coach':
+                self.assertRegex(document, r'- name: SPRING_FLYWAY_ENABLED\s+value: "false"')
             for key in keys:
                 self.assertRegex(document, rf'- name: {key}\s+value: "1"')
 
