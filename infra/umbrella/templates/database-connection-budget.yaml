@@ -1,0 +1,55 @@
+{{- $cfg := .Values.global.databaseConnectionBudget | default dict -}}
+{{- if $cfg.enabled -}}
+{{- $maximum := int $cfg.maxConnections -}}
+{{- $reserved := int $cfg.reservedConnections -}}
+{{- $available := sub $maximum $reserved -}}
+{{- if or (le $maximum 0) (lt $reserved 0) (le $available 0) -}}
+{{- fail "Invalid database connection budget" -}}
+{{- end -}}
+{{- $total := 0 -}}
+{{- $rows := list -}}
+{{- range $name := list "identity" "routine" "workout" "analytics" "report" "coach" -}}
+{{- $service := index $.Values $name -}}
+{{- $poolKey := "SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE" -}}
+{{- $minKey := "SPRING_DATASOURCE_HIKARI_MINIMUMIDLE" -}}
+{{- if eq $name "coach" -}}
+{{- $poolKey = "DB_POOL_MAX_SIZE" -}}
+{{- $minKey = "DB_POOL_MIN_SIZE" -}}
+{{- end -}}
+{{- $pool := int (required (printf "%s pool maximum is required" $name) (index $service.config $poolKey)) -}}
+{{- $minimum := int (index $service.config $minKey) -}}
+{{- if or (lt $pool 1) (lt $minimum 0) (gt $minimum $pool) -}}
+{{- fail (printf "Invalid %s stable DB pool" $name) -}}
+{{- end -}}
+{{- $replicas := int $service.replicaCount -}}
+{{- if $service.autoscaling.enabled -}}
+{{- $replicas = int $service.autoscaling.maxReplicas -}}
+{{- end -}}
+{{- $stable := mul $replicas $pool -}}
+{{- $canary := 0 -}}
+{{- if $service.canary.enabled -}}
+{{- $cp := int $service.canary.dbPool.maxSize -}}
+{{- $cm := int $service.canary.dbPool.minSize -}}
+{{- if or (lt $cp 1) (lt $cm 0) (gt $cm $cp) -}}
+{{- fail (printf "Invalid %s canary DB pool" $name) -}}
+{{- end -}}
+{{- $canary = mul (int $service.canary.replicaCount) $cp -}}
+{{- end -}}
+{{- $total = add $total $stable $canary -}}
+{{- $rows = append $rows (dict "service" $name "maxReplicas" $replicas "stablePoolMax" $pool "stableConnections" $stable "canaryConnections" $canary) -}}
+{{- end -}}
+{{- if gt $total $available -}}
+{{- fail (printf "DB connection budget exceeded: apps=%d available=%d (maximum=%d reserved=%d)" $total $available $maximum $reserved) -}}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-database-connection-budget
+  labels:
+    app.kubernetes.io/part-of: barofit
+data:
+  maxConnections: {{ $maximum | quote }}
+  reservedConnections: {{ $reserved | quote }}
+  maxApplicationConnections: {{ $total | quote }}
+  breakdown.json: {{ $rows | toJson | quote }}
+{{- end }}
