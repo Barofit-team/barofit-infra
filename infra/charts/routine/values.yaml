@@ -84,7 +84,8 @@ canary:
   # Canary has no normal user traffic; bound its dedicated DB pool.
   dbPool:
     minSize: 1
-    maxSize: 1
+    # PostgreSQL Flyway startup holds a lock connection and opens another.
+    maxSize: 2
   enabled: false
   replicaCount: 1
   imageTag: ""
