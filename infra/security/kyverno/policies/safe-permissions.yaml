@@ -1,0 +1,66 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: barofit-safe-permissions
+  annotations:
+    policies.kyverno.io/category: Barofit Admission Guardrails
+    policies.kyverno.io/severity: high
+spec:
+  validationActions:
+  - Audit
+  failurePolicy: Fail
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+  webhookConfiguration:
+    timeoutSeconds: 5
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - statefulsets
+      - daemonsets
+      - jobs
+      - cronjobs
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values:
+        - barofit
+        - barofit-security-verification
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+      - pods/ephemeralcontainers
+  variables:
+  - name: containers
+    expression: 'object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : []) + (has(object.spec.ephemeralContainers)
+      ? object.spec.ephemeralContainers : [])'
+  - name: istioInitContainers
+    expression: '(has(object.spec.initContainers) ? object.spec.initContainers : []).filter(ic, ic.name == ''istio-init''
+      && [''docker.io/istio/proxyv2:'', ''docker.io/istio/proxyv2@sha256:'', ''istio/proxyv2:'', ''istio/proxyv2@sha256:''].exists(prefix,
+      ic.image.startsWith(prefix)) && (!has(ic.command) || size(ic.command) == 0) && has(ic.args) && size(ic.args) > 0 &&
+      ic.args[0] == ''istio-iptables'' && has(ic.securityContext) && has(ic.securityContext.capabilities) && has(ic.securityContext.capabilities.drop)
+      && ic.securityContext.capabilities.drop.exists(cap, cap == ''ALL''))'
+  validations:
+  - expression: variables.containers.all(c, has(c.securityContext) && has(c.securityContext.allowPrivilegeEscalation) && c.securityContext.allowPrivilegeEscalation
+      == false && (!has(c.securityContext.privileged) || c.securityContext.privileged == false) && (!has(c.securityContext.capabilities)
+      || !has(c.securityContext.capabilities.add) || c.securityContext.capabilities.add.all(cap, cap == 'NET_BIND_SERVICE'
+      || (cap in ['NET_ADMIN', 'NET_RAW'] && variables.istioInitContainers.exists(ic, ic.name == c.name && ic.image == c.image)))))
+    message: Containers must disable privilege escalation and privileged mode; NET_ADMIN/NET_RAW are restricted to approved
+      istio-init iptables init containers with all default capabilities dropped.
+  - expression: (!has(object.spec.hostNetwork) || object.spec.hostNetwork == false) && (!has(object.spec.hostPID) || object.spec.hostPID
+      == false) && (!has(object.spec.hostIPC) || object.spec.hostIPC == false) && (!has(object.spec.volumes) || object.spec.volumes.all(v,
+      !has(v.hostPath)))
+    message: Host namespaces and hostPath volumes are not allowed for application workloads.

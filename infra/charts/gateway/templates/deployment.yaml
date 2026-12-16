@@ -49,6 +49,9 @@ spec:
               port: {{ .Values.service.port }}
             periodSeconds: 10
             failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:

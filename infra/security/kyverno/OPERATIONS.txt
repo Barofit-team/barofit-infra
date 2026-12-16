@@ -1,0 +1,53 @@
+Barofit Kyverno 운영 기준
+
+목적: 배포 전에 자원 누락, 미승인 이미지, 위험한 권한을 탐지·차단한다.
+지원 버전: versions.json의 Kyverno CLI/엔진v1.20.0, Helm chart3.10.0. Kubernetes1.34~1.37.
+설치: 공식 chart SHA256을 확인한 뒤 controller-values.yaml로 전용 kyverno namespace에 설치한다.
+Admission3개 + Reports1개. 불필요한 Generate/cleanup controller는 사용하지 않는다.
+
+적용 범위
+- barofit 및 barofit-security-verification namespace의 Pod와 생성 컨트롤러.
+- Deployment, StatefulSet, DaemonSet, Job, CronJob은 Pod 정책에서 자동 생성.
+- system/argocd/monitoring namespace는 이번 앱 정책의 범위가 아니다. 클러스터 전체 보안 인증을 의미하지 않는다.
+- ephemeralContainer는 이미지·권한을 검사한다. Kubernetes에서 자원 설정을 지원하지 않으므로 자원 정책 대상에서는 제외한다.
+
+실행
+1. kubectl apply -k infra/security/kyverno/policies  (Audit)
+2. PolicyReport와 실제 운영 Deployment/Pod 템플릿을 점검한다. Audit은 거부하지 않는다.
+3. Helm 변경을 PR·CI·승인·GitOps로 배포한다. HPA가 새 Pod를 만들 수 있도록 모든 템플릿을 먼저 고친다.
+4. 실제 배포된 템플릿이 동일한 CLI 정책 검사에서fail0/error0/skip0인지 확인한다.
+5. kubectl apply -k infra/security/kyverno/overlays/enforce  (Deny)
+6. scripts/security/verify_admission.py로 동일16종의 거부와 정상 설정의 허용을 server dry-run으로 재검증한다.
+
+차단 내용
+- 일반/초기화 컨테이너: CPU·메모리 requests/limits가 모두 양수여야 한다.
+- 승인한7개 Barofit ECR 저장소, Nginx, postgres-exporter, k6, PostgreSQL 도구만 허용한다.
+- latest 또는 버전 없는 이미지를 거부한다. 태그를 허용하며 이미지 서명·태그 불변성 검증은 이번 범위가 아니다.
+- allowPrivilegeEscalation=false 명시, privileged=true 금지, 추가 capability는 NET_BIND_SERVICE만 허용한다.
+- hostNetwork/hostPID/hostIPC 및 hostPath는 금지한다.
+- 앱 entrypoint 호환성을 위해 root 자체와 readOnlyRootFilesystem는 이번 정책의 필수 조건으로 삼지 않는다. PSS Restricted 준수를 주장하지 않는다.
+
+예외 기준
+- 현재 활성 PolicyException은0개이며 기능은 비활성화한다. Pod label/annotation으로 우회할 수 없다.
+- 시스템 namespace 제외는 정책 scope이며 업무 앱의 임의 예외가 아니다.
+- 신규 저장소는 출처·버전·소유자·사용 목적·대체 불가 사유를 PR에 기록하고 승인된 정책 목록을 변경한다.
+- 정책 완화가 불가피하면 대상 namespace/워크로드/검사 항목, 보완 통제, 책임자, 종료 시각을 명시한 PR을 먼저 승인한다.
+- 전체 namespace 제외, wildcard 저장소 추가, 영구 예외는 사용하지 않는다.
+
+복구
+- 잘못된 정책으로 업무 배포가 막히면 전체 webhook을 삭제하지 말고 해당 정책을 Audit으로 돌려 원인을 조사한다.
+- kubectl apply -k infra/security/kyverno/policies
+- 업무 Pod를 삭제하거나 자원·이미지 설정을 임의 초기화하지 않는다.
+- admissioncontroller가 모두 장애일 경우 Fail 정책은 보호 namespace의 신규 배포를 막는다. 기존 실행 Pod는 계속 실행되므로 Kyverno부터 복구한다.
+
+CI
+- .github/workflows/security-policy-validate.yml은 클러스터 자격 증명과 Secret 없이 실행한다.
+- Actions 커밋SHA, Helm 버전, Kyverno CLI 버전·SHA256을 고정한다.
+- 정상/비정상·컨트롤러 우회 회귀 테스트와 실제 prod/dev Helm 렌더링 결과를 같은 엔진으로 검사한다.
+- Kubernetes는 limits만 있을 때 requests를 기본값으로 채울 수 있다. CI는 소스의 누락도 검사하며 admission은 API 기본값 적용 후 유효한 resources를 검사한다.
+
+Istio 범위 제한 허용(2026-12-16)
+- docker.io/istio/proxyv2 및 Docker Hub 축약 istio/proxyv2 저장소를 승인한다. 명시 버전/digest 및 latest 금지 규칙은 그대로 적용한다.
+- NET_ADMIN/NET_RAW는 initContainers의 이름이 istio-init이고 승인 proxyv2 이미지·기본 entrypoint·첫 args=istio-iptables·drop ALL 조건을 만족할 때만 허용한다.
+- 일반 앱, istio-proxy 사이드카, ephemeralContainer 및 다른 init 컨테이너에는 네트워크 권한을 추가 허용하지 않는다.
+- privileged/allowPrivilegeEscalation 금지 및 host namespace/hostPath 금지는 유지한다. 별도 PolicyException이나 namespace 제외를 사용하지 않는다.
