@@ -1,0 +1,55 @@
+{{- range $suffix := list "entry" "stable" "canary" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-{{ $suffix }}
+  labels:
+    barofit.io/progressive-demo: "true"
+spec:
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+  selector:
+    {{- if eq $suffix "entry" }}
+    barofit.io/no-direct-endpoints: "true"
+    {{- else }}
+    app: {{ $.Release.Name }}
+    {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-envoy-metrics
+  labels:
+    barofit.io/progressive-metrics: "true"
+spec:
+  selector:
+    barofit.io/progressive-demo: "true"
+  ports:
+    - name: envoy-metrics
+      port: 15090
+      targetPort: 15090
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-envoy
+  labels:
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace }}]
+  selector:
+    matchLabels:
+      barofit.io/progressive-metrics: "true"
+  endpoints:
+    - port: envoy-metrics
+      path: /stats/prometheus
+      interval: 10s
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          action: keep
+          regex: 'istio_requests_total|istio_request_duration_milliseconds_(bucket|count|sum)'

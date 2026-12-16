@@ -1,0 +1,91 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    argo-rollouts.argoproj.io/controller-instance-id: {{ .Values.instanceID }}
+    barofit.io/progressive-demo: "true"
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 600
+  progressDeadlineAbort: true
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+        version: {{ .Values.revision }}
+        service.istio.io/canonical-name: {{ .Release.Name }}
+        service.istio.io/canonical-revision: {{ .Values.revision }}
+        sidecar.istio.io/inject: "true"
+        barofit.io/progressive-demo: "true"
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: backend
+          image: {{ .Values.image | quote }}
+          command: [nginx, '-g', 'daemon off;']
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+      volumes:
+        - name: config
+          configMap:
+            name: {{ .Release.Name }}-{{ .Values.revision }}
+  strategy:
+    canary:
+      stableService: {{ .Release.Name }}-stable
+      canaryService: {{ .Release.Name }}-canary
+      maxSurge: 1
+      maxUnavailable: 0
+      scaleDownDelaySeconds: 30
+      abortScaleDownDelaySeconds: 30
+      trafficRouting:
+        istio:
+          virtualService:
+            name: {{ .Release.Name }}-routes
+            routes: [primary]
+      steps:
+        {{- range $weight := list 10 50 100 }}
+        - setWeight: {{ $weight }}
+        - pause:
+            duration: {{ $.Values.analysis.warmup }}
+        - analysis:
+            templates:
+              - templateName: {{ $.Release.Name }}-quality
+            args:
+              - name: namespace
+                value: {{ $.Release.Namespace }}
+              - name: canary-service
+                value: {{ $.Release.Name }}-canary
+              - name: revision
+                value: {{ $.Values.revision }}
+        {{- end }}

@@ -1,0 +1,31 @@
+{{- range $revision, $mode := .Values.releases }}
+{{- if not (has $mode (list "good" "error" "slow")) }}
+{{- fail "release mode must be good, error or slow" }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $.Release.Name }}-{{ $revision }}
+  labels:
+    barofit.io/progressive-demo: "true"
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      server_tokens off;
+      add_header X-Barofit-Release "{{ $revision }}" always;
+      location = /readyz { return 200 "ready\n"; }
+      location / {
+        default_type application/json;
+        {{- if eq $mode "error" }}
+        return 503 '{"release":"{{ $revision }}","injectedError":true}';
+        {{- else if eq $mode "slow" }}
+        limit_rate 512;
+        return 200 '{"release":"{{ $revision }}","padding":"{{ repeat 2048 "x" }}"}';
+        {{- else }}
+        return 200 '{"release":"{{ $revision }}","ok":true}';
+        {{- end }}
+      }
+    }
+{{- end }}

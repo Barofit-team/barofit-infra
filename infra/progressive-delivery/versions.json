@@ -1,0 +1,6 @@
+{
+  "chart": "2.44.1",
+  "app": "v1.11.0",
+  "chartSHA256": "2bb1ec95c88266adf1ca9b532fcfbd5eddacf029cdf78c5c504f38a6741920ae",
+  "url": "https://github.com/argoproj/argo-helm/releases/download/argo-rollouts-2.44.1/argo-rollouts-2.44.1.tgz"
+}
