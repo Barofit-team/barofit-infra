@@ -1,0 +1,30 @@
+# Kyverno v1.20.0 / chart3.10.0. Only app namespaces are selected by our policies.
+admissionController:
+  replicas: 3
+  container:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+reportsController:
+  enabled: true
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+backgroundController:
+  enabled: false
+cleanupController:
+  enabled: false
+config:
+  preserve: false
+features:
+  policyExceptions:
+    enabled: false

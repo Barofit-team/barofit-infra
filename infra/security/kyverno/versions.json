@@ -1,0 +1,11 @@
+{
+  "kyvernoVersion": "v1.20.0",
+  "helmChartVersion": "3.10.0",
+  "helmChartSha256": "55961392dc0821eb367323f0e9585c061dd4407ef7ada921bd56ea1642c2a301",
+  "cliSha256": {
+    "darwin_arm64": "9f7e537bdf39ff4f1819d978aec791a4dafa1cfd382f75f53baf422702452149",
+    "linux_x86_64": "06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2"
+  },
+  "supportedKubernetes": "1.34-1.37",
+  "source": "https://kyverno.io/docs/installation/releases/"
+}

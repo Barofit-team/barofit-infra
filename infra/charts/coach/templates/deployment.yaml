@@ -81,5 +81,8 @@ spec:
               port: {{ .Values.probe.port }}
             periodSeconds: 15
             failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
           resources:
             {{- toYaml .Values.resources | nindent 12 }}

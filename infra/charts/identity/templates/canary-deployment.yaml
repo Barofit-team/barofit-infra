@@ -116,6 +116,9 @@ spec:
               port: {{ if .Values.monitoring.enabled }}metrics{{ else }}{{ .Values.probe.port }}{{ end }}
             periodSeconds: 15
             failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:

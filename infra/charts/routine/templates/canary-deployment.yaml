@@ -106,6 +106,9 @@ spec:
             timeoutSeconds: {{ .Values.probe.timeoutSeconds }}
             periodSeconds: 15
             failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
           resources:
             {{- toYaml .Values.canary.resources | nindent 12 }}
       volumes:
