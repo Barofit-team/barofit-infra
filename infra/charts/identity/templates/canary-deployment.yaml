@@ -63,6 +63,10 @@ spec:
                 name: {{ . }}
             {{- end }}
           env:
+            - name: SPRING_DATASOURCE_HIKARI_MINIMUMIDLE
+              value: {{ .Values.canary.dbPool.minSize | quote }}
+            - name: SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE
+              value: {{ .Values.canary.dbPool.maxSize | quote }}
             {{- if .Values.monitoring.enabled }}
             - name: MANAGEMENT_SERVER_PORT
               value: {{ .Values.monitoring.port | quote }}
