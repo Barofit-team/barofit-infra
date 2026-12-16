@@ -1,0 +1,23 @@
+{{- $global := .Values.global | default dict -}}
+{{- $availability := $global.availability | default dict -}}
+{{- if $availability.enabled -}}
+{{- $minimum := int .Values.replicaCount -}}
+{{- if .Values.autoscaling.enabled -}}
+{{- $minimum = int .Values.autoscaling.minReplicas -}}
+{{- end -}}
+{{- if lt $minimum 2 -}}
+{{- fail "Availability protection requires at least2stable replicas (or HPA minReplicas)" -}}
+{{- end }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "routine.name" . }}
+  labels:
+    {{- include "routine.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      {{- include "routine.selectorLabels" . | nindent 6 }}
+{{- end }}
