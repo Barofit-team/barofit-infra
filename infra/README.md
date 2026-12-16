@@ -295,8 +295,11 @@ Pending을 유발했을 때(예: 레플리카 일시 과다 확장) 노드가 �
 서비스 간 통신 암호화(mTLS), 서비스 신원 기반 접근 제어, 호출 관계 관측을 위해 도입한다. ALB와 Nginx
 게이트웨이는 그대로 두고, Sidecar 방식으로 일부 서비스부터 편입한다.
 
-**이 절은 Control Plane(`istio-base`, `istiod`) 설치까지만 다룬다.** 이 단계에서는 기존 서비스에 Sidecar를
-넣지 않으며 트래픽 경로도 바뀌지 않는다. Istio CNI, Ingress Gateway, Ambient는 사용하지 않는다.
+이 절은 Control Plane(`istio-base`, `istiod`) 설치를 다룬다. 설치만으로는 기존 서비스에 Sidecar가 들어가지
+않는다. Istio CNI, Ingress Gateway, Ambient는 사용하지 않는다.
+
+Sidecar는 네임스페이스 라벨이 아니라 각 서비스 차트의 Pod 라벨(`sidecar.istio.io/inject: "true"`)로 하나씩
+넣는다. 현재 대상은 `analytics-service`(stable)다. 빼려면 해당 차트 변경을 Git에서 되돌린다.
 
 ESO/Cluster Autoscaler와 동일하게 서드파티 차트는 이 레포에 두지 않고 Helm CLI로 직접 설치한다(ArgoCD 관리
 대상 아님). 설정은 `infra/istio/istiod-values.yaml`에서 관리하고, 값을 바꿀 때는 Git에 먼저 반영한 뒤 같은

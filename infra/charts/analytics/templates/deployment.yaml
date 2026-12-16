@@ -22,7 +22,10 @@ spec:
     metadata:
       labels:
         {{- include "analytics.labels" . | nindent 8 }}
+        sidecar.istio.io/inject: "true"
       annotations:
+        # Prometheus가 평문으로 직접 수집하는 metrics 포트는 Envoy를 거치지 않는다.
+        traffic.sidecar.istio.io/excludeInboundPorts: {{ .Values.monitoring.port | quote }}
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       topologySpreadConstraints:
