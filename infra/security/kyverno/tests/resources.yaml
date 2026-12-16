@@ -814,3 +814,1207 @@ spec:
               capabilities:
                 drop:
                 - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-valid
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-short-image
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-app-netadmin
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+        add:
+        - NET_ADMIN
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-app-netraw
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+        add:
+        - NET_RAW
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-sidecar-netadmin
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+        add:
+        - NET_ADMIN
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-wrong-init-name
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: app-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-wrong-approved-image
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-impostor-image
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: evil.example.com/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-image-prefix-spoof
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2-evil:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-wrong-args
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - sh
+    - -c
+    - sleep 60
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-command-override
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+    command:
+    - /bin/sh
+    - -c
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-missing-drop-all
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-extra-sysadmin
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        - SYS_ADMIN
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-escalation-still-denied
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: true
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-privileged-still-denied
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: true
+      privileged: true
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-latest-still-denied
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  initContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:latest
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-regular-name-spoof
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-ephemeral-name-spoof
+  namespace: barofit
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - name: app
+    image: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout:ab3e877
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+        - ALL
+  - name: istio-proxy
+    image: docker.io/istio/proxyv2:1.31.5
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 64Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1337
+      capabilities:
+        drop:
+        - ALL
+  ephemeralContainers:
+  - name: istio-init
+    image: docker.io/istio/proxyv2:1.31.5
+    args:
+    - istio-iptables
+    - -p
+    - '15001'
+    - -m
+    - REDIRECT
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsUser: 0
+      capabilities:
+        add:
+        - NET_ADMIN
+        - NET_RAW
+        drop:
+        - ALL
