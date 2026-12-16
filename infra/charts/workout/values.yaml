@@ -91,3 +91,7 @@ canary:
   enabled: false
   replicaCount: 1
   imageTag: ""
+
+# Enable explicitly after runtime checks; dev/default rendering stays unchanged.
+maintenance:
+  enabled: false

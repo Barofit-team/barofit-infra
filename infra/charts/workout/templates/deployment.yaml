@@ -25,6 +25,16 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- if .Values.maintenance.enabled }}
+      terminationGracePeriodSeconds: 75
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "workout.selectorLabels" . | nindent 18 }}
+      {{- end }}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -36,6 +46,12 @@ spec:
         - name: workout
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag | default "latest" }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.maintenance.enabled }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}

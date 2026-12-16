@@ -8,6 +8,14 @@ spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
+  {{- if .Values.maintenance.enabled }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  minReadySeconds: 5
+  {{- end }}
   selector:
     matchLabels:
       {{- include "gateway.selectorLabels" . | nindent 6 }}
@@ -19,6 +27,16 @@ spec:
         # nginx.conf ConfigMap이 바뀌면(예: resolverIp 재조회) 파드가 재생성되도록
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- if .Values.maintenance.enabled }}
+      terminationGracePeriodSeconds: 75
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "gateway.selectorLabels" . | nindent 18 }}
+      {{- end }}
       containers:
         - name: gateway
           {{- with .Values.image.digest }}
@@ -28,6 +46,14 @@ spec:
           {{- end }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ with .Values.image.digest }}@{{ . }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.maintenance.enabled }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
+          # Official pinned image declares STOPSIGNAL SIGQUIT; bound open WS workers.
+          args: ["nginx", "-g", "daemon off; worker_shutdown_timeout 40s;"]
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
