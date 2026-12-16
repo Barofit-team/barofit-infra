@@ -1,6 +1,7 @@
 """Start/stop the configured Barofit resources during Asia/Seoul business hours."""
 import json
 import os
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -25,6 +26,24 @@ def _nodegroup(client, action):
         clusterName=cluster, nodegroupName=group,
         scalingConfig={'minSize': minimum, 'desiredSize': desired})
     return {'result': 'requested', 'desired': desired, 'updateId': update['update']['id']}
+
+
+def _wait_for_database_available(client, identifier, timeout_seconds=240, poll_seconds=10):
+    """Node group start must not race the DB instance's own startup (~3min).
+
+    start_db_instance() returns immediately while the instance is still
+    'starting'; scaling the node group up before it is 'available' schedules
+    pods that try to migrate against a DB that is not accepting connections
+    yet (see trouble/2026-12-01 daily crash investigation).
+    """
+    deadline = time.monotonic() + timeout_seconds
+    state = None
+    while time.monotonic() < deadline:
+        state = client.describe_db_instances(DBInstanceIdentifier=identifier)['DBInstances'][0]['DBInstanceStatus']
+        if state == 'available':
+            return state
+        time.sleep(poll_seconds)
+    raise RuntimeError(f'Database did not become available within {timeout_seconds}s (last status: {state})')
 
 
 def _database(client, action):
@@ -62,6 +81,7 @@ def handler(event, context):
     result = {'action': action, 'time': now.isoformat()}
     if action == 'start':
         result['rds'] = _database(rds, action)
+        _wait_for_database_available(rds, os.environ['DB_INSTANCE_ID'])
         result['eks'] = _nodegroup(eks, action)
     else:
         result['eks'] = _nodegroup(eks, action)
