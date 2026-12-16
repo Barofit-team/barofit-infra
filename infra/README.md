@@ -242,7 +242,7 @@ aws eks describe-cluster --name barofit-prod --region ap-northeast-2 \
 기존 Cluster Autoscaler + 고정 5대 Managed Node Group 구성을 대체해 도입한다.
 시스템 애드온(Karpenter 컨트롤러, CoreDNS, LBC, ESO, Istiod 등)은 소규모 Managed Node Group
 (`barofit-prod-ng`, `min=2 / desired=2 / max=3`)에서 고정 운영하고, 앱 워크로드는 Karpenter
-`NodePool`(`default`, On-Demand + Spot 혼합, `t3`/`m6i`/`c6i`, Consolidation 활성)이 수요에 따라
+`NodePool`(`default`, On-Demand + Spot 혼합, `t3`/`m6i`/`r6i`/`r6a`, Consolidation 활성)이 수요에 따라
 자동 프로비저닝·통합한다.
 
 관련 코드 위치:

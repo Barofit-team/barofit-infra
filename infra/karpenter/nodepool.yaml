@@ -1,6 +1,6 @@
 # BaroFit prod 앱 워크로드용 기본 NodePool
 # - On-Demand + Spot 혼합(비용 효율적인 Spot 우선, 재고 부족 시 On-Demand 폴백)
-# - x86_64 t3/m6i/c6i 패밀리(medium~xlarge)
+# - x86_64 t3/m6i/r6i/r6a 패밀리(medium~xlarge, 메모리 비중이 높은 JVM 워크로드 대응)
 # - Consolidation 활성화로 유휴/저사용 노드 자동 통합 및 축소
 apiVersion: karpenter.sh/v1
 kind: NodePool
@@ -31,7 +31,7 @@ spec:
           values: ["spot", "on-demand"]
         - key: karpenter.k8s.aws/instance-family
           operator: In
-          values: ["t3", "m6i", "c6i"]
+          values: ["t3", "m6i", "r6i", "r6a"]
         - key: karpenter.k8s.aws/instance-size
           operator: In
           values: ["medium", "large", "xlarge"]
