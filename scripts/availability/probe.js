@@ -41,7 +41,7 @@ export function readOnly() {
 }
 export function coachingSocket() {
   if(lostAt!==null) sleep(15); // Existing React Native foreground retry interval.
-  if(Date.now()-beganAt > seconds*1000-1000) return;
+  if(Date.now()-beganAt > seconds*1000-1000) { sleep(1); return; }
   let authenticated=false,planned=false;
   const response=ws.connect('wss://api.barofit.cloud/ws/coaching',{},socket=>{
     socket.on('open',()=>socket.send(JSON.stringify({type:'AUTH',accessToken:fixture.accessToken,sessionId:fixture.sessionId})));

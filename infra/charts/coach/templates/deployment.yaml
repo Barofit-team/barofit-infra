@@ -1,9 +1,14 @@
+{{- $availability := (.Values.global | default dict).availability | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "coach.name" . }}
   labels:
     {{- include "coach.labels" . | nindent 4 }}
+  {{- if $availability.enabled }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "70"
+  {{- end }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
@@ -24,6 +29,9 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- if $availability.enabled }}
+      terminationGracePeriodSeconds: 75
+      {{- end }}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -35,6 +43,12 @@ spec:
         - name: coach
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag | default "latest" }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if $availability.enabled }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}

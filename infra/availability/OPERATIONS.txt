@@ -45,3 +45,17 @@ https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/
 https://kubernetes.io/docs/tasks/run-application/configure-pdb/
 https://nginx.org/en/docs/control.html
 https://nginx.org/en/docs/ngx_core_module.html#worker_shutdown_timeout
+
+첫 운영 시험에서 발견한 보완(미적용 상태에서는 성공으로 간주하지 않음)
+- 최초 전환480초: HTTP오류12/4801(50211건·transport1건), WS재인증10건 모두성공.
+- 최초 drain600초: HTTP오류2/6003(모두Routine502), WS재인증8건 모두성공.
+- 6노드에서정비완료55.7초였지만CPU/Pod자리/anti-affinity복합제약으로Workout교체Pod가대기했다.
+  uncordon후같은노드에배치됐으므로정비중N+1완전복구성공으로표현하지않는다.
+- 가드를Pod자리합계에서노드별CPU·메모리·slot·critical anti-affinity·동시이동여유검사로보완했다.
+  node별계획은보수적feasibility검사이며실제스케줄러결과보장은아니다.
+- drain종료후에도노드를cordon한상태에서stable전부Ready를기다린뒤에만성공으로확정한다.
+- Routine도종료전파대기가필요하므로Gateway/Workout외stable백엔드에도preStop10초를적용한다.
+  Java4개는graceful30초를명시하고ArgoCDwave10~70으로순차반영해동시DBpool재시작을피한다.
+- 필요시명시승인된정비용노드1대(max6→7)를임시준비한다.기본코드는AWS상한을자동변경하지않는다.
+  예약Pod/부하Pod정리후CA가desired≤6으로줄인것을확인해야기존max6으로원복한다.
+- 요청기는--generator-node로정비대상외노드에고정할수있다.두노드를같게지정하지않는다.
