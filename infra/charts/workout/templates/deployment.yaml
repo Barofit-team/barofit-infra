@@ -1,9 +1,14 @@
+{{- $availability := (.Values.global | default dict).availability | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "workout.name" . }}
   labels:
     {{- include "workout.labels" . | nindent 4 }}
+  {{- if $availability.enabled }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "20"
+  {{- end }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
