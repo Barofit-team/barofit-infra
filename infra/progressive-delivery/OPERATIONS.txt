@@ -1,0 +1,45 @@
+지표 기반 카나리: 운영 EKS의 격리된 HTTP 검증
+
+범위
+- Argo Rollouts 1.11.0 + Istio + 기존 Prometheus. controller chart 2.44.1과 SHA256 고정.
+- controller namespace: argo-rollouts, 감시/변경 대상: barofit-security-verification만.
+- 기존 barofit 서비스, ALB, Gateway, DB 연결 및 사용자 경로는 변경하지 않는다.
+- 검증 backend는 digest 고정 Nginx 합성 HTTP 서비스다. 실제 업무 서비스 배포/DB 성능 결과로 해석하지 않는다.
+- Istio 사이드카가 있는 전용 k6 Pod에서 20req/s 발생. 인터넷/유료 AI API 호출 없음.
+
+재현 순서 (현재 kubeconfig/클러스터를 반드시 확인)
+1) python3 scripts/progressive-delivery/install_controller.py --kubeconfig <EKS kubeconfig> --helm <helm>
+2) helm upgrade --install pd-demo infra/progressive-delivery/chart -n barofit-security-verification --kubeconfig <EKS kubeconfig>
+3) kubectl --kubeconfig <EKS kubeconfig> -n barofit-security-verification wait rollout/pd-demo --for=jsonpath='{.status.phase}'=Healthy --timeout=180s
+4) python3 scripts/progressive-delivery/render_probe.py > /tmp/pd-probe.json
+5) kubectl --kubeconfig <EKS kubeconfig> apply -f /tmp/pd-probe.json
+6) kubectl --kubeconfig <EKS kubeconfig> -n monitoring port-forward svc/monitoring-prometheus 19090:9090
+7) python3 scripts/progressive-delivery/verify_live.py --kubeconfig <EKS kubeconfig> --helm <helm> --output <증빙 디렉터리>
+
+재시험은 이전 Rollout을 제거/초기화한 격리 경로에서 시작한다. 첫 배포는 기준 버전이므로 분석을 건너뛰는 Argo 기본 동작이다.
+verify_live.py는 baseline이 이미 정상 서비스 중이라는 사전 조건을 가진다.
+준비 오류로 중단했다면 정상 stable 복구 후 --start-at slow-v4처럼 재개할 수 있다.
+자동 분석에 의한 중단과 사람이 실행기를 멈춘 준비 실패는 원본 로그에서 구분한다.
+
+자동 판정
+- 10%, 50%, 100% 단계별 60초 워밍업 후, 15초 간격으로 세 지표를 각 3회 검사.
+- 후보 revision + source reporter + 전용 probe + canary Service만 집계. readiness probe 트래픽 제외.
+- 최근 1분 increase 추정 요청수 >=40, HTTP 5xx 비율 <1%, histogram P95 <=500ms.
+- 요청 없음, NaN, Prometheus 조회 오류, 한 번의 기준 위반은 자동 승격 불가. metrics failureLimit=0.
+- error-v3: /readyz는200이지만 업무 경로503. Pod Ready만으로 승격하면 생기는 위험을 검증.
+- slow-v4: 응답은200이나 Nginx 전송 속도 제한으로 지연. 오류율만으로 판단하는 허점 검증.
+- nodata-v5: 전용 요청기를 제거한 상태에서 지표 부족으로 차단되는지 검증.
+- 중단 시 Argo가 canary weight0/stable100으로 복구한다. Pod 축소는 별도30초 지연.
+- 보관한 release별 ConfigMap을 삭제하지 않아 이전 stable 설정의 참조를 유지한다.
+
+결과 한계
+- 합성 서비스의 추정 P95는 Istio histogram 기준이고 k6 개별 응답시간과 다르다.
+- 10%는 설정 가중치다. 유한한 요청 표본에서 실제 분배율이 정확히10%일 필요는 없다.
+- canary 오류 주입 시 검증 요청 일부의503은 의도한 결과다. 전체 사용자 서비스 오류로 표현하지 않는다.
+- 로그/원본 JSON을 보존하고 재구성한 차트는 실제 Grafana 캡처와 구별한다.
+
+정리
+- 증빙 수집 후 전용 probe Pod/ConfigMap 및 pd-demo Helm release를 삭제해 합성 부하와 sidecar 비용을 없앤다.
+- controller를 제거하려면 별도 검토 후 helm uninstall progressive -n argo-rollouts 및 target Role/RoleBinding 삭제.
+- CRD는 keepCRDs=true이므로 자동 삭제하지 않는다. 다른 Rollout 사용 여부 확인 전 삭제 금지.
+- 현재 검증을 실제 서비스에 확대하려면 서비스별 Istio 주입, DB 연결 예산, HPA/PDB, 서비스별 지연 기준과 배포 CI/GitOps 소유권을 먼저 합의한다.

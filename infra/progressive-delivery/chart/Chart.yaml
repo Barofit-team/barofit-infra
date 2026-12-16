@@ -1,0 +1,6 @@
+apiVersion: v2
+name: barofit-progressive-verification
+description: Isolated metric-driven release verification; no business ingress or database access
+type: application
+version: 0.1.0
+appVersion: '1'

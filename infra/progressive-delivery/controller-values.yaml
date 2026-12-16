@@ -1,0 +1,29 @@
+clusterInstall: false
+createClusterAggregateRoles: false
+installCRDs: true
+keepCRDs: true
+controller:
+  replicas: 2
+  image:
+    tag: v1.11.0
+  extraArgs:
+    - --namespace=barofit-security-verification
+    - --instance-id=barofit-progressive
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 384Mi}
+providerRBAC:
+  enabled: true
+  providers:
+    istio: true
+    smi: false
+    ambassador: false
+    awsLoadBalancerController: false
+    awsAppMesh: false
+    traefik: false
+    apisix: false
+    contour: false
+    glooPlatform: false
+    gatewayAPI: false
+dashboard:
+  enabled: false

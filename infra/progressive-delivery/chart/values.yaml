@@ -1,0 +1,19 @@
+revision: baseline
+instanceID: barofit-progressive
+replicas: 2
+image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+releases:
+  baseline: good
+  good-v2: good
+  error-v3: error
+  slow-v4: slow
+  nodata-v5: good
+analysis:
+  prometheusURL: http://monitoring-prometheus.monitoring.svc.cluster.local:9090
+  sourceCanonicalService: barofit-canary-probe
+  minRequests: 40
+  maxErrorRatio: 0.01
+  maxP95Milliseconds: 500
+  interval: 15s
+  count: 3
+  warmup: 60s
