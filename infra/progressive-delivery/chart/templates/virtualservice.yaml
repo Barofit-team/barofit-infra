@@ -1,0 +1,24 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ .Release.Name }}-routes
+spec:
+  hosts:
+    - {{ .Release.Name }}-entry
+  gateways: [mesh]
+  http:
+    - name: primary
+      retries:
+        attempts: 0
+      timeout: 10s
+      route:
+        - destination:
+            host: {{ .Release.Name }}-stable
+            port:
+              number: 8080
+          weight: 100
+        - destination:
+            host: {{ .Release.Name }}-canary
+            port:
+              number: 8080
+          weight: 0

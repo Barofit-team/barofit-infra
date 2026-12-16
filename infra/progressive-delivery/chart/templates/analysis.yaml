@@ -1,0 +1,54 @@
+{{- $ns := "{{args.namespace}}" }}
+{{- $service := "{{args.canary-service}}" }}
+{{- $revision := "{{args.revision}}" }}
+{{- $filter := printf "reporter=\"source\",source_canonical_service=\"%s\",destination_service_namespace=\"%s\",destination_service_name=\"%s\",destination_canonical_revision=\"%s\"" .Values.analysis.sourceCanonicalService $ns $service $revision }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ .Release.Name }}-quality
+  labels:
+    argo-rollouts.argoproj.io/controller-instance-id: {{ .Values.instanceID }}
+spec:
+  args:
+    - name: namespace
+    - name: canary-service
+    - name: revision
+  metrics:
+    - name: minimum-request-count
+      interval: {{ .Values.analysis.interval }}
+      count: {{ .Values.analysis.count }}
+      failureLimit: 0
+      consecutiveErrorLimit: 0
+      successCondition: 'len(result) == 1 && !isNaN(result[0]) && result[0] >= {{ .Values.analysis.minRequests }}'
+      failureCondition: 'len(result) != 1 || isNaN(result[0]) || result[0] < {{ .Values.analysis.minRequests }}'
+      provider:
+        prometheus:
+          address: {{ .Values.analysis.prometheusURL }}
+          query: |
+            sum(increase(istio_requests_total{ {{ $filter }} }[1m]))
+    - name: canary-http-error-ratio
+      interval: {{ .Values.analysis.interval }}
+      count: {{ .Values.analysis.count }}
+      failureLimit: 0
+      consecutiveErrorLimit: 0
+      successCondition: 'len(result) == 1 && !isNaN(result[0]) && result[0] >= 0 && result[0] < {{ .Values.analysis.maxErrorRatio }}'
+      failureCondition: 'len(result) != 1 || isNaN(result[0]) || result[0] < 0 || result[0] >= {{ .Values.analysis.maxErrorRatio }}'
+      provider:
+        prometheus:
+          address: {{ .Values.analysis.prometheusURL }}
+          query: |
+            (sum(rate(istio_requests_total{ {{ $filter }},response_code=~"5.." }[1m])) or vector(0))
+            /
+            sum(rate(istio_requests_total{ {{ $filter }} }[1m]))
+    - name: canary-p95-milliseconds
+      interval: {{ .Values.analysis.interval }}
+      count: {{ .Values.analysis.count }}
+      failureLimit: 0
+      consecutiveErrorLimit: 0
+      successCondition: 'len(result) == 1 && !isNaN(result[0]) && result[0] >= 0 && result[0] <= {{ .Values.analysis.maxP95Milliseconds }}'
+      failureCondition: 'len(result) != 1 || isNaN(result[0]) || result[0] < 0 || result[0] > {{ .Values.analysis.maxP95Milliseconds }}'
+      provider:
+        prometheus:
+          address: {{ .Values.analysis.prometheusURL }}
+          query: |
+            histogram_quantile(0.95,sum(rate(istio_request_duration_milliseconds_bucket{ {{ $filter }} }[1m]))by(le))

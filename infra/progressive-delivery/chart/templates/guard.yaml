@@ -1,0 +1,12 @@
+{{- if ne .Release.Namespace "barofit-security-verification" }}
+{{- fail "Progressive verification chart is restricted to barofit-security-verification; never installs business routing" }}
+{{- end }}
+{{- if not (hasKey .Values.releases .Values.revision) }}
+{{- fail "revision must exist in retained releases so rollback ConfigMaps stay available" }}
+{{- end }}
+{{- if or (lt (int .Values.analysis.count) 3) (le (int .Values.analysis.minRequests) 0) (le (float64 .Values.analysis.maxErrorRatio) 0.0) (ge (float64 .Values.analysis.maxErrorRatio) 1.0) (le (int .Values.analysis.maxP95Milliseconds) 0) }}
+{{- fail "Analysis requires at least3measurements; limits must be positive and maxErrorRatio strictly between0and1" }}
+{{- end }}
+{{- if or (contains ":latest" .Values.image) (not (contains "@sha256:" .Values.image)) }}
+{{- fail "Verification image must be digest pinned and non-latest" }}
+{{- end }}
