@@ -1,0 +1,47 @@
+배포·노드 점검 가용성 검증 (Gateway→Workout)
+
+운영 개선
+- prod의 stable7개 서비스 PDB(minAvailable1, unhealthyPodEvictionPolicy AlwaysAllow).
+- global.availability.enabled 시 최소복제본/HPA minReplicas2 미만은 Helm에서 거부.
+- Gateway HPA 최소2개, RollingUpdate surge1/unavailable0. Gateway·Workout은 서로 다른 노드에 배치.
+- 핵심 Pod 종료75초: kubelet preStop sleep10초로 endpoint 전파를 기다린 뒤 정상 종료.
+- 고정된 Nginx1.30.8의 OCI config에서 STOPSIGNAL SIGQUIT 확인. worker_shutdown_timeout40초.
+- Workout Spring graceful shutdown30초. DB 연결 상한60은 유지.
+- 일반dev 및 standalone 기본값은 바꾸지 않으며 prod values에서만 보호를 켠다.
+
+검증
+EKS 내부 k6에서 실제 https://api.barofit.cloud를 호출한다. Mac은 제어·관측만 담당한다.
+HTTP읽기10req/s + 인증WebSocket8개. 전용B6 테스트계정1개의 별도ACTIVE세션을 사용한다.
+실제모델·TTS의COACH_EVENT는 보내지 않는다. WebSocket AUTH→AUTH_OK와 같은세션 조회만 검증한다.
+앱의 foreground재시도15초에 맞춘 합성클라이언트다. 모바일실기기E2E가 아니다.
+세션id·revision·ACTIVE·결과0개를 반복 확인한다. 완료보상·경험치·주간달성을 만들지 않는다.
+
+순서
+1. 기존노드/복제본/PDB/분산배치/종료조건 원본저장. baseline180초(장애주입없음).
+2. 기존NodeGroup min5/max6을 바꾸지 않고 ClusterAutoscaler의6번째노드 준비를 확인한다.
+3. dev PR검증·반영 후 main승격. 운영GitOps가 새 보호설정을 적용하는 실제 롤링 변경을 관측한다.
+   최초 롤링은 기존Pod의 종료설정을 유지한다. 새 종료정책이 모두 적용됐다는 검증은 Ready교체 후의drain으로 확인한다.
+4. 새Pod들이 모두Healthy이고 PDB/노드자리가 충분할 때 stableWorkoutPod가 있는PVC없는노드1개를 선택한다.
+5. loadgenerator가 있는노드는drain하지 않는다. kube-system/모니터링Pod 및남은자리도 함께확인한다.
+6. maintenance.py --mode drain은 evictionAPI와PDB를 유지한다. force·disable-eviction·grace기간강제단축은 사용하지 않는다.
+7. 대상node의CA scale-down을 시험중만 막고, 성공/실패와무관하게uncordon과기존annotation복구를수행한다.
+8. 같은세션 재인증·HTTP오류율·P95·실제교체시간을 관측한다. 모든stable복제본이회복된뒤결과확정.
+9. 검증용Pod/Secret/ConfigMap/예약Pod를삭제하고,이시험에서만든세션만ABANDONED로정리한다.
+   nodegroup상한/최소값은변경하지않으며 추가node는기존CA정책에따라축소된다. 직접EC2를종료하지않는다.
+
+실행 예
+python scripts/availability/start_probe.py --kubeconfig <config> --fixture <mode0600 fixture.json> --phase baseline --seconds 180 --exclude-node <target>
+python scripts/availability/maintenance.py --kubeconfig <config> --mode observe --seconds 300 --output <artifact>
+python scripts/availability/maintenance.py --kubeconfig <config> --mode drain --node <reviewed-node> --probe availability-drain --seconds 420 --output <artifact>
+
+판정/한계
+실측기록은 별도artifacts/availability/에저장한다. 설정완료를실제drain통과로표현하지않는다.
+PDB는voluntary eviction을제한한다. Deployment롤링은maxUnavailable이보호하며강제장애/노드사망을막지는않는다.
+장애를주입하지않은baseline과정비시험의오류율차이를성능개선인과효과로계산하지않는다.
+WebSocket진행도유지확인은같은서버세션readback이다. 유료음성정확도·온디바이스모델·실제폰재접속까지확대해석하지않는다.
+
+근거
+https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/
+https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+https://nginx.org/en/docs/control.html
+https://nginx.org/en/docs/ngx_core_module.html#worker_shutdown_timeout

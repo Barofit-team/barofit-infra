@@ -78,3 +78,7 @@ serviceCanary:
     weight: 0
     routeUserTraffic: false
     port: 8000
+
+# Enable explicitly after runtime checks; dev/default rendering stays unchanged.
+maintenance:
+  enabled: false
