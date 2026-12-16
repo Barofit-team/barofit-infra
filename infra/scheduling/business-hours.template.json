@@ -16,12 +16,12 @@
     },
     "StartMinSize": {
       "Type": "Number",
-      "Default": 5,
+      "Default": 2,
       "MinValue": 0
     },
     "StartDesiredSize": {
       "Type": "Number",
-      "Default": 5,
+      "Default": 2,
       "MinValue": 1
     }
   },
@@ -71,10 +71,35 @@
                   "Effect": "Allow",
                   "Action": [
                     "eks:DescribeNodegroup",
-                    "eks:UpdateNodegroupConfig"
+                    "eks:UpdateNodegroupConfig",
+                    "eks:DescribeUpdate"
                   ],
                   "Resource": {
                     "Fn::Sub": "arn:${AWS::Partition}:eks:${AWS::Region}:${AWS::AccountId}:nodegroup/${ClusterName}/${NodegroupName}/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ec2:DescribeInstances"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ec2:TerminateInstances"
+                  ],
+                  "Resource": "*",
+                  "Condition": {
+                    "StringEquals": {
+                      "aws:ResourceTag/eks:eks-cluster-name": {
+                        "Ref": "ClusterName"
+                      }
+                    },
+                    "Null": {
+                      "aws:ResourceTag/karpenter.sh/nodepool": "false"
+                    }
                   }
                 },
                 {
@@ -132,7 +157,7 @@
         "Timeout": 300,
         "MemorySize": 128,
         "Code": {
-          "ZipFile": "\"\"\"Start/stop the configured Barofit resources during Asia/Seoul business hours.\"\"\"\nimport json\nimport os\nimport time\nfrom datetime import datetime\nfrom zoneinfo import ZoneInfo\n\nimport boto3\n\n\ndef _nodegroup(client, action):\n    cluster, group = os.environ['CLUSTER_NAME'], os.environ['NODEGROUP_NAME']\n    node = client.describe_nodegroup(clusterName=cluster, nodegroupName=group)['nodegroup']\n    if action == 'status':\n        return {'status': node['status'], 'scaling': node['scalingConfig']}\n    if node['status'] != 'ACTIVE':\n        raise RuntimeError('Node group is not ACTIVE; retry required')\n    scaling = node['scalingConfig']\n    minimum = max(scaling['minSize'], int(os.environ['START_MIN_SIZE'])) if action == 'start' else 0\n    desired = max(scaling['desiredSize'], int(os.environ['START_DESIRED_SIZE']), minimum) if action == 'start' else 0\n    if desired > scaling['maxSize']:\n        raise RuntimeError('Configured morning size exceeds node group maximum')\n    if scaling['minSize'] == minimum and scaling['desiredSize'] == desired:\n        return {'result': 'unchanged', 'desired': desired}\n    update = client.update_nodegroup_config(\n        clusterName=cluster, nodegroupName=group,\n        scalingConfig={'minSize': minimum, 'desiredSize': desired})\n    return {'result': 'requested', 'desired': desired, 'updateId': update['update']['id']}\n\n\ndef _wait_for_database_available(client, identifier, timeout_seconds=240, poll_seconds=10):\n    \"\"\"Node group start must not race the DB instance's own startup (~3min).\n\n    start_db_instance() returns immediately while the instance is still\n    'starting'; scaling the node group up before it is 'available' schedules\n    pods that try to migrate against a DB that is not accepting connections\n    yet (see trouble/2026-12-01 daily crash investigation).\n    \"\"\"\n    deadline = time.monotonic() + timeout_seconds\n    state = None\n    while time.monotonic() < deadline:\n        state = client.describe_db_instances(DBInstanceIdentifier=identifier)['DBInstances'][0]['DBInstanceStatus']\n        if state == 'available':\n            return state\n        time.sleep(poll_seconds)\n    raise RuntimeError(f'Database did not become available within {timeout_seconds}s (last status: {state})')\n\n\ndef _database(client, action):\n    identifier = os.environ['DB_INSTANCE_ID']\n    db = client.describe_db_instances(DBInstanceIdentifier=identifier)['DBInstances'][0]\n    state = db['DBInstanceStatus']\n    if action == 'status':\n        return {'status': state}\n    if action == 'start' and state in ('available', 'starting'):\n        return {'result': 'unchanged', 'status': state}\n    if action == 'stop' and state in ('stopped', 'stopping'):\n        return {'result': 'unchanged', 'status': state}\n    required = 'stopped' if action == 'start' else 'available'\n    if state != required:\n        raise RuntimeError('Database is in a transitional state; retry required')\n    operation = client.start_db_instance if action == 'start' else client.stop_db_instance\n    operation(DBInstanceIdentifier=identifier)\n    return {'result': 'requested', 'action': action}\n\n\ndef handler(event, context):\n    action = event.get('action')\n    if action not in ('start', 'stop', 'status'):\n        raise ValueError('Expected action=start, stop, or status')\n    now = datetime.now(ZoneInfo('Asia/Seoul'))\n    minute = now.hour * 60 + now.minute\n    business_hours = 8 * 60 + 30 <= minute < 19 * 60\n    # A delayed retry must never reopen resources after closing time, or close\n    # resources after the next morning's start time.\n    if action != 'status' and ((action == 'start') != business_hours):\n        result = {'action': action, 'result': 'skipped_outside_action_window', 'time': now.isoformat()}\n        print(json.dumps(result))\n        return result\n    eks, rds = boto3.client('eks'), boto3.client('rds')\n    result = {'action': action, 'time': now.isoformat()}\n    if action == 'start':\n        result['rds'] = _database(rds, action)\n        _wait_for_database_available(rds, os.environ['DB_INSTANCE_ID'])\n        result['eks'] = _nodegroup(eks, action)\n    else:\n        result['eks'] = _nodegroup(eks, action)\n        result['rds'] = _database(rds, action)\n    print(json.dumps(result))\n    return result\n"
+          "ZipFile": "\"\"\"Start/stop Barofit EKS, Karpenter, and RDS in Asia/Seoul business hours.\"\"\"\nimport json, os, time\nfrom datetime import datetime\nfrom zoneinfo import ZoneInfo\nimport boto3\n\n\ndef _wait(fn, ok, bad, timeout, lbl):\n    end, st = time.monotonic() + timeout, None\n    while time.monotonic() < end:\n        st = fn()\n        if st == ok: return st\n        if st in bad: raise RuntimeError(f'{lbl} {st}')\n        time.sleep(10)\n    raise RuntimeError(f'{lbl} timeout ({st})')\n\n\ndef _nodegroup(eks, act):\n    e = os.environ\n    c, g = e['CLUSTER_NAME'], e['NODEGROUP_NAME']\n    n = eks.describe_nodegroup(clusterName=c, nodegroupName=g)['nodegroup']\n    if act == 'status': return {'status': n['status'], 'scaling': n['scalingConfig']}\n    if n['status'] != 'ACTIVE': raise RuntimeError('Node group not ACTIVE')\n    s = n['scalingConfig']\n    mn = max(s['minSize'], int(e['START_MIN_SIZE'])) if act == 'start' else 0\n    ds = max(s['desiredSize'], int(e['START_DESIRED_SIZE']), mn) if act == 'start' else 0\n    if ds > s['maxSize']: raise RuntimeError('Configured morning size exceeds node group maximum')\n    if s['minSize'] == mn and s['desiredSize'] == ds: return {'result': 'unchanged', 'desired': ds}\n    u = eks.update_nodegroup_config(clusterName=c, nodegroupName=g, scalingConfig={'minSize': mn, 'desiredSize': ds})\n    return {'result': 'requested', 'desired': ds, 'updateId': u['update']['id']}\n\n\ndef _karpenter(ec2, act):\n    flt = [\n        {'Name': 'tag:eks:eks-cluster-name', 'Values': [os.environ['CLUSTER_NAME']]},\n        {'Name': 'tag-key', 'Values': ['karpenter.sh/nodepool']},\n        {'Name': 'instance-state-name', 'Values': ['pending', 'running', 'stopping', 'stopped']},\n    ]\n    ids = [i['InstanceId'] for pg in ec2.get_paginator('describe_instances').paginate(Filters=flt)\n           for r in pg.get('Reservations', []) for i in r.get('Instances', [])]\n    if act == 'status': return {'count': len(ids), 'instanceIds': ids}\n    if not ids: return {'result': 'unchanged', 'terminated': []}\n    ec2.terminate_instances(InstanceIds=ids)\n    return {'result': 'requested', 'terminated': ids}\n\n\ndef _database(rds, act):\n    db = os.environ['DB_INSTANCE_ID']\n    st = rds.describe_db_instances(DBInstanceIdentifier=db)['DBInstances'][0]['DBInstanceStatus']\n    if act == 'status': return {'status': st}\n    if (act == 'start' and st in ('available', 'starting')) or (act == 'stop' and st in ('stopped', 'stopping')):\n        return {'result': 'unchanged', 'status': st}\n    if st != ('stopped' if act == 'start' else 'available'): raise RuntimeError('Database transitional state')\n    (rds.start_db_instance if act == 'start' else rds.stop_db_instance)(DBInstanceIdentifier=db)\n    return {'result': 'requested', 'action': act}\n\n\ndef handler(event, context):\n    act = event.get('action')\n    if act not in ('start', 'stop', 'status'): raise ValueError('Expected action=start, stop, or status')\n    now = datetime.now(ZoneInfo('Asia/Seoul'))\n    if act != 'status' and ((act == 'start') != (510 <= now.hour * 60 + now.minute < 1140)):\n        res = {'action': act, 'result': 'skipped_outside_action_window', 'time': now.isoformat()}\n        print(json.dumps(res))\n        return res\n    e = os.environ\n    eks, rds, ec2 = boto3.client('eks'), boto3.client('rds'), boto3.client('ec2')\n    res = {'action': act, 'time': now.isoformat()}\n    if act == 'start':\n        res['rds'] = _database(rds, act)\n        _wait(lambda: _database(rds, 'status')['status'], 'available', (), 240, 'DB')\n        res['eks'] = _nodegroup(eks, act)\n    else:\n        res['eks'] = _nodegroup(eks, act)\n        if act == 'stop' and res['eks'].get('updateId'):\n            u = res['eks']['updateId']\n            _wait(lambda: eks.describe_update(name=e['CLUSTER_NAME'], nodegroupName=e['NODEGROUP_NAME'], updateId=u)['update']['status'], 'Successful', ('Failed', 'Cancelled'), 180, 'MNG')\n        res['karpenter'] = _karpenter(ec2, act)\n        res['rds'] = _database(rds, act)\n    print(json.dumps(res))\n    return res\n"
         },
         "Environment": {
           "Variables": {
