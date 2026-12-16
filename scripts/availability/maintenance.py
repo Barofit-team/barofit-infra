@@ -7,6 +7,7 @@ p = argparse.ArgumentParser()
 p.add_argument("--kubeconfig", required=True)
 p.add_argument("--mode", choices=["observe", "drain"], required=True)
 p.add_argument("--node")
+p.add_argument("--probe", help="Required live load-generator Pod name for drain")
 p.add_argument("--seconds", type=int, default=360)
 p.add_argument("--output", type=pathlib.Path, required=True)
 a = p.parse_args()
@@ -56,8 +57,8 @@ if a.mode == "observe":
         time.sleep(5)
     save("result.json", {"phase": "observation-complete", "at": stamp()})
 else:
-    if not a.node:
-        raise SystemExit("--node is required")
+    if not a.node or not a.probe or not a.probe.startswith("availability-"):
+        raise SystemExit("--node and --probe availability-... are required")
     before = snapshot()
     allpods = json.loads(call(["get", "pods", "-A", "-o", "json"]))
     node = next(n for n in before["nodes"]["items"] if n["metadata"]["name"] == a.node)
@@ -91,6 +92,32 @@ else:
                 text=True,
             )
             while proc.poll() is None:
+                probe = get("pod/" + a.probe, "barofit-security-verification")
+                if probe.get("status", {}).get("phase") != "Running":
+                    raise RuntimeError(
+                        "Load generator is unavailable; stop further eviction"
+                    )
+                completed = subprocess.run(
+                    base
+                    + [
+                        "-n",
+                        "barofit-security-verification",
+                        "exec",
+                        a.probe,
+                        "-c",
+                        "probe",
+                        "--",
+                        "test",
+                        "-f",
+                        "/results/done",
+                    ],
+                    capture_output=True,
+                    timeout=25,
+                )
+                if completed.returncode == 0:
+                    raise RuntimeError(
+                        "Load generator ended during drain; restore scheduling and inspect results"
+                    )
                 snapshot()
                 print(
                     json.dumps(

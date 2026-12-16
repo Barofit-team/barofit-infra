@@ -32,7 +32,7 @@ HTTP읽기10req/s + 인증WebSocket8개. 전용B6 테스트계정1개의 별도A
 실행 예
 python scripts/availability/start_probe.py --kubeconfig <config> --fixture <mode0600 fixture.json> --phase baseline --seconds 180 --exclude-node <target>
 python scripts/availability/maintenance.py --kubeconfig <config> --mode observe --seconds 300 --output <artifact>
-python scripts/availability/maintenance.py --kubeconfig <config> --mode drain --node <reviewed-node> --seconds 420 --output <artifact>
+python scripts/availability/maintenance.py --kubeconfig <config> --mode drain --node <reviewed-node> --probe availability-drain --seconds 420 --output <artifact>
 
 판정/한계
 실측기록은 별도artifacts/availability/에저장한다. 설정완료를실제drain통과로표현하지않는다.
