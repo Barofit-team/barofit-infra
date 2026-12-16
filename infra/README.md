@@ -299,7 +299,8 @@ Pending을 유발했을 때(예: 레플리카 일시 과다 확장) 노드가 �
 않는다. Istio CNI, Ingress Gateway, Ambient는 사용하지 않는다.
 
 Sidecar는 네임스페이스 라벨이 아니라 각 서비스 차트의 Pod 라벨(`sidecar.istio.io/inject: "true"`)로 하나씩
-넣는다. 현재 대상은 `analytics-service`(stable)다. 빼려면 해당 차트 변경을 Git에서 되돌린다.
+넣는다. 적용 대상은 `analytics-service`(stable 2개)와 `workout-service`(stable 2개, canary 1개)로, 최소 replica
+기준 5개다. 빼려면 해당 차트 변경을 Git에서 되돌린다.
 
 ESO/Cluster Autoscaler와 동일하게 서드파티 차트는 이 레포에 두지 않고 Helm CLI로 직접 설치한다(ArgoCD 관리
 대상 아님). 설정은 `infra/istio/istiod-values.yaml`에서 관리하고, 값을 바꿀 때는 Git에 먼저 반영한 뒤 같은
