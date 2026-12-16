@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: barofit-vpa
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Barofit-team/barofit-infra.git
+    targetRevision: main
+    path: infra/autoscaling/vpa
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: barofit
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

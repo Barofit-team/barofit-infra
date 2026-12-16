@@ -73,6 +73,8 @@ data:
 
     server {
         listen 8080;
+        # Target keep-alive must outlast the production ALB idle timeout (180s).
+        keepalive_timeout {{ .Values.nginx.keepaliveTimeoutSeconds | default 190 }}s;
         server_name _;
         # Docker 전용 127.0.0.11 대신 CoreDNS(kube-dns)를 쓴다. 나머지 라우팅 로직은
         # deploy/nginx.conf와 동일(변수 기반 proxy_pass라 resolver 지시어는 유지해야 함).
@@ -199,6 +201,8 @@ data:
 
     server {
         listen 8080;
+        # Target keep-alive must outlast the production ALB idle timeout (180s).
+        keepalive_timeout {{ .Values.nginx.keepaliveTimeoutSeconds | default 190 }}s;
         server_name _;
         # Docker 전용 127.0.0.11 대신 CoreDNS(kube-dns)를 쓴다. 나머지 라우팅 로직은
         # deploy/nginx.conf와 동일(변수 기반 proxy_pass라 resolver 지시어는 유지해야 함).
