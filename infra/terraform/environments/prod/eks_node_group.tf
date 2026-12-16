@@ -58,12 +58,11 @@ resource "aws_eks_node_group" "main" {
   scaling_config {
     # min/desired는 아래 ignore_changes 대상이라 신규 생성 때만 쓰인다. 운영값은 business-hours
     # Scheduler(START_MIN_SIZE/START_DESIRED_SIZE)가 정한다.
-    min_size     = 5
-    desired_size = 5
-    # Cluster Autoscaler가 롤링 배포 중 pod 슬롯이 부족할 때 임시로 5대를 넘겨 쓸 수 있도록 여유를
-    # 둔다(2026-12-02 노드 pod 슬롯 고갈 사고 재발 방지). business-hours Lambda는 min/desired만
-    # 다루고 max는 건드리지 않아 아래 ignore_changes와 충돌하지 않는다.
-    max_size = 6
+    # Karpenter 도입 이후 이 노드그룹은 시스템 애드온(Karpenter 컨트롤러, CoreDNS, LBC, ESO,
+    # Istiod 등) 전용 소규모 노드그룹으로 유지하고, 앱 워크로드는 Karpenter NodePool이 담당한다.
+    min_size     = 2
+    desired_size = 2
+    max_size     = 3
   }
 
   lifecycle {
@@ -78,6 +77,7 @@ resource "aws_eks_node_group" "main" {
   labels = {
     environment = "prod"
     project     = "barofit"
+    "node-role" = "system"
   }
 
   depends_on = [
@@ -89,8 +89,5 @@ resource "aws_eks_node_group" "main" {
 
   tags = merge(local.common_tags, {
     Name = "barofit-prod-ng"
-    # Cluster Autoscaler auto discovery (ASG에 그대로 전파됨)
-    "k8s.io/cluster-autoscaler/enabled"      = "true"
-    "k8s.io/cluster-autoscaler/barofit-prod" = "owned"
   })
 }

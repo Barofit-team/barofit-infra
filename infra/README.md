@@ -237,58 +237,93 @@ aws eks describe-cluster --name barofit-prod --region ap-northeast-2 \
 > 표시될 수 있다. 정책 문서가 `aws_eks_cluster.main.arn`을 참조해 클러스터 변경이 있을 때 읽기가 apply
 > 시점으로 미뤄지기 때문이며, 정책 내용이 바뀌는 것은 아니다.
 
-## 10. (prod 전용) Cluster Autoscaler
+## 10. (prod 전용) Karpenter (노드 오토스케일링)
 
-2026-12-02 노드 pod 슬롯 고갈 사고(여러 서비스가 동시에 롤링되며 노드그룹이 고정 4대라 스케줄링이
-영구 교착된 사건) 재발 방지로 도입. IAM 정책/역할/Pod Identity Association은
-`infra/terraform/environments/prod/eks_cluster_autoscaler_iam.tf`에서 관리하고, 노드그룹
-`max_size`(4→6)와 auto-discovery 태그(`k8s.io/cluster-autoscaler/enabled`,
-`k8s.io/cluster-autoscaler/barofit-prod`)는 `eks_node_group.tf`에 반영돼 있다. ESO/LBC와 동일하게
-컨트롤러 자체는 이 레포에 코드로 두지 않고 1회성 운영 명령으로 설치한다.
+기존 Cluster Autoscaler + 고정 5대 Managed Node Group 구성을 대체해 도입한다.
+시스템 애드온(Karpenter 컨트롤러, CoreDNS, LBC, ESO, Istiod 등)은 소규모 Managed Node Group
+(`barofit-prod-ng`, `min=2 / desired=2 / max=3`)에서 고정 운영하고, 앱 워크로드는 Karpenter
+`NodePool`(`default`, On-Demand + Spot 혼합, `t3`/`m6i`/`c6i`, Consolidation 활성)이 수요에 따라
+자동 프로비저닝·통합한다.
+
+관련 코드 위치:
+- Terraform (IAM, Pod Identity, EKS Access Entry, SQS 중단 큐, EventBridge 규칙, discovery 태그):
+  - `infra/terraform/environments/prod/eks_karpenter.tf`
+  - `infra/terraform/environments/prod/karpenter_outputs.tf`
+  - `infra/terraform/environments/prod/network.tf` (`private_app` 서브넷 `karpenter.sh/discovery` 태그)
+  - `infra/terraform/environments/prod/eks_node_group.tf` (시스템 전용 MNG 2~3대, `node-role=system`)
+- Kubernetes / Helm 매니페스트:
+  - `infra/karpenter/values.yaml` (Helm values — `kube-system/karpenter`, 시스템 MNG 고정 배치)
+  - `infra/karpenter/ec2nodeclass.yaml` (`EC2NodeClass/default`, AL2023, 30Gi gp3 암호화, IMDSv2)
+  - `infra/karpenter/nodepool.yaml` (`NodePool/default`, Spot + On-Demand, Consolidation)
+
+### 10-1. 선행 작업 (1회성)
+
+1. **EC2 Spot Service-Linked Role 확인** (계정에 없을 때만 1회 생성):
+```bash
+aws iam get-role --role-name AWSServiceRoleForEC2Spot >/dev/null 2>&1 || \
+  aws iam create-service-linked-role --aws-service-name spot.amazonaws.com
+```
+
+2. **Terraform 적용**:
+```bash
+cd infra/terraform/environments/prod
+terraform plan
+terraform apply
+```
+
+3. **기존 Cluster Autoscaler 제거** (기존에 설치돼 있었다면):
+```bash
+helm uninstall cluster-autoscaler -n kube-system --kube-context <barofit-prod kubeconfig context>
+```
+
+### 10-2. Karpenter 설치 및 NodePool 적용
 
 ```bash
-helm repo add autoscaler https://kubernetes.github.io/autoscaler
-helm repo update autoscaler
-helm install cluster-autoscaler autoscaler/cluster-autoscaler \
+export KARPENTER_VERSION="1.1.1"
+helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter \
   --kube-context <barofit-prod kubeconfig context> \
-  -n kube-system \
-  --set autoDiscovery.clusterName=barofit-prod \
-  --set awsRegion=ap-northeast-2 \
-  --set rbac.serviceAccount.name=cluster-autoscaler \
-  --set rbac.serviceAccount.create=true \
-  --set extraArgs.balance-similar-node-groups=true \
-  --set extraArgs.skip-nodes-with-system-pods=false
+  --version "${KARPENTER_VERSION}" \
+  --namespace kube-system \
+  -f infra/karpenter/values.yaml \
+  --wait
+
+kubectl --context <barofit-prod kubeconfig context> apply \
+  -f infra/karpenter/ec2nodeclass.yaml \
+  -f infra/karpenter/nodepool.yaml
 ```
 
-`rbac.serviceAccount.name=cluster-autoscaler`를 명시적으로 고정해
-`eks_cluster_autoscaler_iam.tf`의 `aws_eks_pod_identity_association`(namespace `kube-system`,
-service account `cluster-autoscaler`)과 이름이 정확히 일치하도록 한다.
+`infra/karpenter/values.yaml`에서 `serviceAccount.name: karpenter`를 명시적으로 고정해
+`eks_karpenter.tf`의 `aws_eks_pod_identity_association`(namespace `kube-system`,
+service account `karpenter`)과 이름이 정확히 일치하도록 한다.
 
-**business-hours Lambda(`infra/scheduling/`)와의 관계**: 이 Lambda는 매일 아침 min/desired만
-`max(기존값, START_*)`로 올리고 저녁엔 무조건 0으로 내린다 — `max_size`는 건드리지 않으며, Terraform의
-`ignore_changes`도 min/desired에만 걸려 있어 둘 다 Cluster Autoscaler의 `max_size` 상향과 충돌하지
-않는다. Cluster Autoscaler는 ASG의 `min_size`(5) 아래로는 스케일다운하지 않으므로, 업무시간에는
-5대로 유지되다가 롤링 배포 등으로 Pending이 생길 때만 최대 6대까지 늘고 여유가 생기면 다시 5대로
-돌아간다.
+### 10-3. business-hours Lambda(`infra/scheduling/`)와의 관계
 
-**시작 노드 수 변경**: 운영값은 CloudFormation 스택 `barofit-business-hours`의 `StartMinSize`/
-`StartDesiredSize`(저장소 기준 5/5)가 정한다. Terraform의 min/desired는 신규 생성용 기본값이라 바꿔도 운영에
-반영되지 않는다.
+- **아침 시작 (08:30 KST)**: RDS를 먼저 기동하고 `available`을 확인한 뒤 시스템 MNG(`barofit-prod-ng`)를
+  `StartMinSize=2` / `StartDesiredSize=2`로 복구한다. 시스템 노드가 올라오면 Karpenter 컨트롤러가
+  기동되어 Pending 상태의 앱 워크로드에 맞춰 필요한 노드를 자동 프로비저닝한다.
+- **저녁 중지 (19:00 KST)**: 시스템 MNG를 먼저 0으로 축소하고 업데이트 완료(`Successful`)를 기다린 뒤
+  (Karpenter 컨트롤러가 종료되어 노드 재프로비저닝 레이스를 차단), `eks:eks-cluster-name=barofit-prod`와
+  `karpenter.sh/nodepool` 태그가 붙은 Karpenter EC2 인스턴스를 종료하고 마지막으로 RDS를 중지한다.
+- **시작 노드 수 변경**: 운영값은 CloudFormation 스택 `barofit-business-hours`의 `StartMinSize`/
+  `StartDesiredSize`(저장소 기준 2/2)가 정한다. Terraform의 min/desired는 신규 생성용 기본값이라 바꿔도 운영에
+  반영되지 않는다.
 
-- Lambda 코드·환경변수를 콘솔에서 직접 바꾸지 않는다. `handler.py`와 템플릿의 `ZipFile`을 같이 고치고
-  `python3 -m unittest discover -s infra/scheduling/tests`로 확인한다.
-- PR을 merge해도 운영에 자동 반영되지 않는다. change set을 만들어 `Function`만 교체 없이 변경되는지
-  확인한 뒤 실행한다. 스케줄이나 IAM Role이 포함되면 중단한다.
-- 기존 스택은 이전 파라미터 값을 유지할 수 있으므로 `StartMinSize`/`StartDesiredSize`를 직접 지정한다.
+> 참고:
+> - Lambda 코드·환경변수를 콘솔에서 직접 바꾸지 않는다. `handler.py`와 템플릿의 `ZipFile`을 같이 고치고
+>   `python3 -m unittest discover -s infra/scheduling/tests`로 확인한다.
+> - PR을 merge해도 운영에 자동 반영되지 않는다. change set을 만들어 `Function`과 `FunctionRole` 변경 내용을
+>   확인한 뒤 실행한다. 기존 스택은 이전 파라미터 값을 유지할 수 있으므로 `StartMinSize=2`,
+>   `StartDesiredSize=2`를 명시해 업데이트한다.
 
-**설치 후 확인**:
+### 10-4. 설치 후 확인
+
 ```bash
-kubectl get pods -n kube-system -l app.kubernetes.io/name=cluster-autoscaler
-kubectl logs -n kube-system deploy/cluster-autoscaler-aws-cluster-autoscaler | tail -50
+kubectl get pods -n kube-system -l app.kubernetes.io/name=karpenter
+kubectl get ec2nodeclass,nodepool,nodeclaim
+kubectl logs -n kube-system -l app.kubernetes.io/name=karpenter --tail=50
 ```
-`kubectl -n kube-system logs`에서 `Scale-up: setting group ... size to N` 로그가 찍히는지, 의도적으로
-Pending을 유발했을 때(예: 레플리카 일시 과다 확장) 노드가 자동으로 늘고 여유가 생기면 다시 줄어드는지로
-동작을 검증한다.
+Pending 워크로드가 생겼을 때 `NodeClaim`이 자동 생성되어 노드가 프로비저닝되고, 여유가 생기면
+Consolidation으로 자동 축소되는지 확인한다.
 
 ## 11. (prod 전용) Istio Service Mesh
 
