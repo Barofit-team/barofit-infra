@@ -1,46 +1,107 @@
-# BaroFit ECR image configuration — production (barofit-prod ArgoCD Application, targetRevision: main)
-#
-# 서비스별 image.tag는 각 서비스 레포의 ecr-publish.yml이 main에 push될 때마다 자동으로
-# 이 파일에 커밋해서 갱신한다(커밋 SHA 7자리). 수동으로 건드리지 않는다 — 다음 자동 커밋에서
-# 덮어써진다. 최초값은 기존에 수동으로 올려둔 handoff 이미지 태그를 그대로 둔다.
-
+global:
+  databaseConnectionBudget:
+    enabled: true
+    maxConnections: 79
+    # PostgreSQL reserved5 + monitoring5 + isolated tests3 + admin/rollout6.
+    reservedConnections: 19
 identity:
+  autoscaling:
+    maxReplicas: 2
+  config:
+    SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "3"
+    SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "3"
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-identity"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-identity
     tag: "94417e7"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "94417e7"
 routine:
+  autoscaling:
+    maxReplicas: 3
+  # Pre-create a bounded half-pool before completion bursts; max pool stays 8.
+  config:
+    SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "3"
+    SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "3"
   canary:
     enabled: true
     replicaCount: 1
     imageTag: "ae207eb"
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine"
-    tag: "c789924"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
+    tag: "e94da31"
 workout:
+  autoscaling:
+    targetCPUUtilizationPercentage: 50
+    behavior:
+      scaleUp:
+        stabilizationWindowSeconds: 0
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout"
-    tag: "8e2e75c"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout
+    tag: "ab3e877"
+  canary:
+    enabled: true
+    replicaCount: 1
+    # The previous canary image was removed from ECR; use the verified stable baseline.
+    imageTag: "ab3e877"
+  # Active production overrides: Argo CD renders this file.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 320Mi
+    limits:
+      cpu: "2"
+      memory: 512Mi
+  config:
+    # Keep the existing four-connection cap ready before short completion bursts.
+    SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "4"
+    JAVA_TOOL_OPTIONS: >-
+      -XX:MaxRAMPercentage=33 -XX:+UseSerialGC -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=112m -Xss512k -XX:+ExitOnOutOfMemoryError
 analytics:
+  autoscaling:
+    maxReplicas: 2
   config:
-    SPRING_DATASOURCE_URL: "jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit"
+    SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "2"
+    SPRING_DATASOURCE_URL: jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-analytics"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-analytics
     tag: "b143117"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "b143117"
 report:
+  autoscaling:
+    behavior:
+      scaleUp:
+        stabilizationWindowSeconds: 0
   config:
-    SPRING_DATASOURCE_URL: "jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit"
+    # Avoid creating three physical connections on the first report burst.
+    # Maximum pool size remains four; no increase to the RDS peak connection budget.
+    SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "4"
+    SPRING_DATASOURCE_URL: jdbc:postgresql://barofit-prod-postgres.czaikwsmwix7.ap-northeast-2.rds.amazonaws.com:5432/barofit
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report"
-    tag: "e2e93d9"
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report
+    tag: "ba6b5b8"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "e2e93d9"
 coach:
+  autoscaling:
+    maxReplicas: 3
+  config:
+    DB_POOL_MAX_SIZE: "2"
   image:
-    repository: "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach"
-    tag: "116bb78"
-# Production uses an external database.
-# Do not deploy the in-cluster PostgreSQL chart.
+    repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach
+    tag: "59a0184"
+  canary:
+    enabled: true
+    replicaCount: 1
+    imageTag: "59a0184"
 postgres:
   enabled: false
-# Match the verified live gateway configuration.
 gateway:
   routineCanary:
     enabled: true
@@ -50,4 +111,25 @@ gateway:
     requests:
       cpu: 10m
   nginx:
-    resolverIp: "172.20.0.10"
+    resolverIp: 172.20.0.10
+  serviceCanary:
+    identity:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    workout:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    analytics:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    report:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false
+    coach:
+      enabled: true
+      weight: 0
+      routeUserTraffic: false

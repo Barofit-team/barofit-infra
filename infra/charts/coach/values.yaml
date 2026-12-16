@@ -80,6 +80,10 @@ config:
 
 # Canary deployment
 canary:
+  # Canary has no normal user traffic; bound its dedicated DB pool.
+  dbPool:
+    minSize: 1
+    maxSize: 1
   enabled: false
   replicaCount: 1
   imageTag: ""
