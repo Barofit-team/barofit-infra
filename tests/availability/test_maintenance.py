@@ -82,6 +82,39 @@ class Maintenance(unittest.TestCase):
         self.assertEqual(data["SERVER_SHUTDOWN"], "graceful")
         self.assertEqual(data["SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE"], "30s")
 
+    def test_every_stable_backend_waits_for_endpoint_propagation(self):
+        names = [
+            "gateway",
+            "workout-service",
+            "routine-service",
+            "identity-service",
+            "analytics-service",
+            "report-service",
+            "coach-service",
+        ]
+        for name in names:
+            d = self.obj("Deployment", name)
+            self.assertEqual(
+                d["spec"]["template"]["spec"]["terminationGracePeriodSeconds"], 75
+            )
+            self.assertEqual(
+                d["spec"]["template"]["spec"]["containers"][0]["lifecycle"]["preStop"][
+                    "sleep"
+                ]["seconds"],
+                10,
+            )
+        self.assertEqual(
+            [
+                int(
+                    self.obj("Deployment", n)["metadata"]["annotations"][
+                        "argocd.argoproj.io/sync-wave"
+                    ]
+                )
+                for n in names
+            ],
+            [10, 20, 30, 40, 50, 60, 70],
+        )
+
     def test_db_connection_cap_is_unchanged(self):
         self.assertEqual(
             self.obj("ConfigMap", "barofit-database-connection-budget")["data"][

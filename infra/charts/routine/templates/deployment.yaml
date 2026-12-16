@@ -1,9 +1,14 @@
+{{- $availability := (.Values.global | default dict).availability | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "routine.name" . }}
   labels:
     {{- include "routine.labels" . | nindent 4 }}
+  {{- if $availability.enabled }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+  {{- end }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
@@ -25,6 +30,9 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- if $availability.enabled }}
+      terminationGracePeriodSeconds: 75
+      {{- end }}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -36,6 +44,12 @@ spec:
         - name: routine
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag | default "latest" }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if $availability.enabled }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
@@ -55,6 +69,12 @@ spec:
                 name: {{ . }}
             {{- end }}
           env:
+            {{- if $availability.enabled }}
+            - name: SERVER_SHUTDOWN
+              value: graceful
+            - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+              value: 30s
+            {{- end }}
             {{- if .Values.monitoring.enabled }}
             - name: MANAGEMENT_SERVER_PORT
               value: {{ .Values.monitoring.port | quote }}

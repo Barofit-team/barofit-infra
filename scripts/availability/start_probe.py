@@ -8,6 +8,7 @@ p.add_argument("--fixture", type=pathlib.Path, required=True)
 p.add_argument("--phase", required=True)
 p.add_argument("--seconds", type=int, default=180)
 p.add_argument("--exclude-node", required=True)
+p.add_argument("--generator-node")
 a = p.parse_args()
 if not 60 <= a.seconds <= 600:
     raise SystemExit("Probe must be bounded to60..600seconds")
@@ -92,8 +93,10 @@ pod = {
                             "matchExpressions": [
                                 {
                                     "key": "kubernetes.io/hostname",
-                                    "operator": "NotIn",
-                                    "values": [a.exclude_node],
+                                    "operator": "In" if a.generator_node else "NotIn",
+                                    "values": [a.generator_node]
+                                    if a.generator_node
+                                    else [a.exclude_node],
                                 }
                             ]
                         }

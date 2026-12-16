@@ -138,6 +138,47 @@ else:
                 raise RuntimeError(
                     "PDB-respecting drain did not complete; see drain.log. No bypass attempted."
                 )
+            result["drainFinishedAt"] = stamp()
+            while True:
+                state = snapshot()
+                deployments = [
+                    d
+                    for d in state["resources"]["items"]
+                    if d["kind"] == "Deployment"
+                    and d["metadata"]["name"]
+                    in [
+                        "gateway",
+                        "identity-service",
+                        "routine-service",
+                        "workout-service",
+                        "analytics-service",
+                        "report-service",
+                        "coach-service",
+                    ]
+                ]
+                if all(
+                    d.get("status", {}).get("readyReplicas", 0) >= d["spec"]["replicas"]
+                    for d in deployments
+                ):
+                    result["replicasRecoveredBeforeUncordonAt"] = stamp()
+                    result["recoveredBeforeUncordon"] = True
+                    save("replicas-recovered-while-cordoned.json", state)
+                    break
+                if time.time() - started > a.seconds:
+                    result["recoveredBeforeUncordon"] = False
+                    raise TimeoutError(
+                        "Evictions ended but full stable replicas did not recover off-node; this is not an N+1 pass"
+                    )
+                print(
+                    json.dumps(
+                        {
+                            "phase": "waiting-off-node-recovery",
+                            "elapsedSeconds": round(time.time() - started, 1),
+                        }
+                    ),
+                    flush=True,
+                )
+                time.sleep(5)
     finally:
         if proc is not None and proc.poll() is None:
             proc.terminate()
