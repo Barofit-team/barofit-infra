@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: barofit-vpa-test
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vpa-test
+  namespace: barofit-vpa-test
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vpa-test
+  template:
+    metadata:
+      labels:
+        app: vpa-test
+    spec:
+      containers:
+        - name: test
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 192Mi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vpa-test-pdb
+  namespace: barofit-vpa-test
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: vpa-test

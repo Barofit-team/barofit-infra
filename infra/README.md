@@ -267,9 +267,19 @@ service account `cluster-autoscaler`)과 이름이 정확히 일치하도록 한
 **business-hours Lambda(`infra/scheduling/`)와의 관계**: 이 Lambda는 매일 아침 min/desired만
 `max(기존값, START_*)`로 올리고 저녁엔 무조건 0으로 내린다 — `max_size`는 건드리지 않으며, Terraform의
 `ignore_changes`도 min/desired에만 걸려 있어 둘 다 Cluster Autoscaler의 `max_size` 상향과 충돌하지
-않는다. Cluster Autoscaler는 ASG의 `min_size`(4) 아래로는 스케일다운하지 않으므로, 평상시엔 지금과
-동일한 4대로 유지되다가 롤링 배포 등으로 Pending이 생길 때만 최대 6대까지 늘고 여유가 생기면 다시
-4대로 돌아간다.
+않는다. Cluster Autoscaler는 ASG의 `min_size`(5) 아래로는 스케일다운하지 않으므로, 업무시간에는
+5대로 유지되다가 롤링 배포 등으로 Pending이 생길 때만 최대 6대까지 늘고 여유가 생기면 다시 5대로
+돌아간다.
+
+**시작 노드 수 변경**: 운영값은 CloudFormation 스택 `barofit-business-hours`의 `StartMinSize`/
+`StartDesiredSize`(저장소 기준 5/5)가 정한다. Terraform의 min/desired는 신규 생성용 기본값이라 바꿔도 운영에
+반영되지 않는다.
+
+- Lambda 코드·환경변수를 콘솔에서 직접 바꾸지 않는다. `handler.py`와 템플릿의 `ZipFile`을 같이 고치고
+  `python3 -m unittest discover -s infra/scheduling/tests`로 확인한다.
+- PR을 merge해도 운영에 자동 반영되지 않는다. change set을 만들어 `Function`만 교체 없이 변경되는지
+  확인한 뒤 실행한다. 스케줄이나 IAM Role이 포함되면 중단한다.
+- 기존 스택은 이전 파라미터 값을 유지할 수 있으므로 `StartMinSize`/`StartDesiredSize`를 직접 지정한다.
 
 **설치 후 확인**:
 ```bash
@@ -279,3 +289,155 @@ kubectl logs -n kube-system deploy/cluster-autoscaler-aws-cluster-autoscaler | t
 `kubectl -n kube-system logs`에서 `Scale-up: setting group ... size to N` 로그가 찍히는지, 의도적으로
 Pending을 유발했을 때(예: 레플리카 일시 과다 확장) 노드가 자동으로 늘고 여유가 생기면 다시 줄어드는지로
 동작을 검증한다.
+
+## 11. (prod 전용) Istio Service Mesh
+
+서비스 간 통신 암호화(mTLS), 서비스 신원 기반 접근 제어, 호출 관계 관측을 위해 도입한다. ALB와 Nginx
+게이트웨이는 그대로 두고, Sidecar 방식으로 일부 서비스부터 편입한다.
+
+**이 절은 Control Plane(`istio-base`, `istiod`) 설치까지만 다룬다.** 이 단계에서는 기존 서비스에 Sidecar를
+넣지 않으며 트래픽 경로도 바뀌지 않는다. Istio CNI, Ingress Gateway, Ambient는 사용하지 않는다.
+
+ESO/Cluster Autoscaler와 동일하게 서드파티 차트는 이 레포에 두지 않고 Helm CLI로 직접 설치한다(ArgoCD 관리
+대상 아님). 설정은 `infra/istio/istiod-values.yaml`에서 관리하고, 값을 바꿀 때는 Git에 먼저 반영한 뒤 같은
+파일로 `helm upgrade`한다.
+
+| 항목 | 값 |
+|---|---|
+| Istio / 차트 버전 | 1.31.5 (`base`, `istiod`) |
+| 차트 저장소 | `https://blob.istio.io/istio-release/charts` |
+| 네임스페이스 | `istio-system` |
+| istiod | replica 1, HPA 없음, requests 200m/512Mi |
+
+### 설치 전 확인
+
+하나라도 충족하지 못하면 설치하지 않는다.
+
+- 진행 중인 부하 테스트가 없고, 테스트 Pod가 정리됐으며 HPA가 최소 replica로 돌아왔는지
+- 다음 부하 테스트 전에 설치와 검증을 끝낼 시간이 있는지
+- AWS 계정, EKS ARN, endpoint, kube context가 모두 `barofit-prod`를 가리키는지
+- `istio-system` 네임스페이스와 Istio CRD가 아직 없는지
+- 한 노드에 Pod 슬롯 1개, CPU 200m, Memory 512Mi가 남아 있고, 설치 후에도 HPA 확장 여유가 있는지
+- 여유가 부족하면 Cluster Autoscaler가 노드를 추가해 비용이 늘 수 있다. 이 비용이 승인됐는지
+- MemoryPressure, OOMKilled, Pending Pod가 없고 ArgoCD `barofit-prod`가 Synced/Healthy인지
+- 다음 업무시간 정지 예약(임시 예약 포함) 전에 설치와 검증을 끝낼 시간이 있는지
+
+```bash
+CTX=<barofit-prod kubeconfig context>
+
+aws sts get-caller-identity --query Account --output text
+aws eks describe-cluster --name barofit-prod --region ap-northeast-2 \
+  --query 'cluster.[arn,endpoint]' --output text
+# 위 endpoint와 같아야 한다
+kubectl config view --minify --context "$CTX" -o jsonpath='{.clusters[0].cluster.server}{"\n"}'
+
+kubectl --context "$CTX" get ns istio-system               # NotFound여야 한다
+kubectl --context "$CTX" get crd -o name | grep 'istio.io' # 출력이 없어야 한다
+kubectl --context "$CTX" get ns --show-labels              # istio-injection, istio.io/rev 라벨이 없어야 한다
+kubectl --context "$CTX" describe nodes | grep -E '^Name:|MemoryPressure|Non-terminated Pods|^  (cpu|memory) '
+kubectl --context "$CTX" get pods -A -o wide
+kubectl --context "$CTX" get hpa -n barofit
+kubectl --context "$CTX" get applications.argoproj.io -n argocd
+```
+
+설치 직전의 `get pods -A -o wide` 출력은 설치 후 비교를 위해 보관한다.
+
+### 차트 준비
+
+```bash
+CHARTS=~/.local/share/barofit-istio/charts
+mkdir -p "$CHARTS"
+helm pull base --repo https://blob.istio.io/istio-release/charts --version 1.31.5 -d "$CHARTS"
+helm pull istiod --repo https://blob.istio.io/istio-release/charts --version 1.31.5 -d "$CHARTS"
+shasum -a 256 "$CHARTS"/*.tgz
+```
+
+체크섬이 아래와 다르면 설치하지 않는다.
+
+```
+c007a453afd2c2740b01b794f22230802f7e1fb7cd8e9d312753ef8f06e0324a  base-1.31.5.tgz
+62246fcdea1ed2b16fccde999d926f76d12d69f630dfed08aa2c7f24710325b4  istiod-1.31.5.tgz
+```
+
+### 설치
+
+레포 루트에서 순서대로 실행한다. 1)이 실패하면 2)로 넘어가지 않는다.
+
+```bash
+# 1) CRD
+helm install istio-base "$CHARTS/base-1.31.5.tgz" \
+  --kube-context "$CTX" \
+  -n istio-system --create-namespace \
+  --set defaultRevision=default \
+  --wait
+
+# 2) istiod
+helm install istiod "$CHARTS/istiod-1.31.5.tgz" \
+  --kube-context "$CTX" \
+  -n istio-system \
+  -f infra/istio/istiod-values.yaml \
+  --wait --timeout 5m
+```
+
+### 설치 후 확인
+
+```bash
+# 릴리스 2개가 deployed, CRD는 15개
+helm list --kube-context "$CTX" -n istio-system
+kubectl --context "$CTX" get crd -o name | grep -c 'istio.io'
+
+# istiod 1/1, 재시작 0, 버전 1.31.5
+kubectl --context "$CTX" -n istio-system get deploy,pods,endpointslices -o wide
+istioctl version --context "$CTX"
+kubectl --context "$CTX" -n istio-system logs deploy/istiod --tail=50
+
+# 시작 직후 몇 초간의 'webhook is not ready, retry' 오류는 정상이다. 계속되면 중단한다
+# Webhook 인증서가 채워졌는지(0보다 커야 한다)
+kubectl --context "$CTX" get mutatingwebhookconfiguration istio-sidecar-injector \
+  -o jsonpath='{.webhooks[0].clientConfig.caBundle}' | wc -c
+kubectl --context "$CTX" get validatingwebhookconfiguration \
+  istiod-default-validator istio-validator-istio-system
+
+# 기존 서비스 영향: 설치 전 출력과 비교해 재생성·재시작된 Pod가 없어야 한다
+kubectl --context "$CTX" get pods -A -o wide
+kubectl --context "$CTX" get pods -A --field-selector=status.phase=Pending
+kubectl --context "$CTX" top nodes
+```
+
+`barofit` 네임스페이스에는 `istio-injection`, `istio.io/rev` 라벨을 붙이지 않는다. 라벨이 있으면 이후 생성되는
+모든 Pod가 주입 대상이 되고, 주입 대상 Pod는 istiod가 없으면 생성되지 않는다(`failurePolicy: Fail`). 서비스
+편입은 별도 작업으로 진행한다.
+
+### 중단과 롤백
+
+다음 중 하나라도 발생하면 중단하고 롤백한다.
+
+- istiod가 5분 안에 Ready가 되지 않거나 재시작한다
+- 기존 서비스 Pod가 재시작되거나 Pending이 된다. 5xx가 늘거나 기존 메트릭 수집이 끊긴다
+- 노드가 승인한 수보다 늘어난다
+- 부하 테스트가 시작된다
+
+**Sidecar가 주입된 Pod가 하나도 없을 때만** 아래 순서로 제거한다. 있으면 먼저 주입을 해제하고 해당 Pod를
+다시 만들어야 한다.
+
+```bash
+# 출력이 없어야 한다
+kubectl --context "$CTX" get pods -A \
+  -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.initContainers[*].name} {.spec.containers[*].name}{"\n"}{end}' \
+  | grep istio-proxy
+
+helm uninstall istiod --kube-context "$CTX" -n istio-system --wait
+helm uninstall istio-base --kube-context "$CTX" -n istio-system --wait
+
+# Webhook이 남지 않았는지 확인(출력이 없어야 한다)
+kubectl --context "$CTX" get mutatingwebhookconfiguration,validatingwebhookconfiguration -o name | grep -i istio
+```
+
+CRD는 `helm uninstall` 후에도 남는다(`helm.sh/resource-policy: keep`). CRD를 지우면 클러스터의 Istio 정책이 모두
+삭제되므로, CRD와 `istio-system` 네임스페이스 삭제는 별도 승인을 받고 진행한다.
+
+`istio-system`의 CA Secret(`istio-ca-secret`)과 모든 네임스페이스의 `istio-ca-root-cert` ConfigMap도 남는다. 기존
+서비스는 이를 사용하지 않으며, 남은 상태에서 다시 설치할 수 있다(Minikube에서 확인).
+
+**야간 정지와의 관계**: 노드가 0대가 되면 istiod도 내려가고, 아침에 노드와 함께 다시 시작한다. Sidecar를 주입한
+서비스가 없는 동안에는 기존 서비스에 영향이 없다.

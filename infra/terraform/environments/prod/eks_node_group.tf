@@ -56,9 +56,11 @@ resource "aws_eks_node_group" "main" {
   disk_size      = 30
 
   scaling_config {
-    min_size     = 4
-    desired_size = 4
-    # Cluster Autoscaler가 롤링 배포 중 pod 슬롯이 부족할 때 임시로 4대를 넘겨 쓸 수 있도록 여유를
+    # min/desired는 아래 ignore_changes 대상이라 신규 생성 때만 쓰인다. 운영값은 business-hours
+    # Scheduler(START_MIN_SIZE/START_DESIRED_SIZE)가 정한다.
+    min_size     = 5
+    desired_size = 5
+    # Cluster Autoscaler가 롤링 배포 중 pod 슬롯이 부족할 때 임시로 5대를 넘겨 쓸 수 있도록 여유를
     # 둔다(2026-12-02 노드 pod 슬롯 고갈 사고 재발 방지). business-hours Lambda는 min/desired만
     # 다루고 max는 건드리지 않아 아래 ignore_changes와 충돌하지 않는다.
     max_size = 6

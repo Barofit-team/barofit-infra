@@ -1,0 +1,28 @@
+# istio/istiod 1.31.5 (barofit-prod). 설치 절차는 infra/README.md 11절 참고.
+autoscaleEnabled: false
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+global:
+  proxy:
+    resources:
+      # HPA가 Pod 전체 requests로 CPU 사용률을 계산하므로 CPU requests를 비우지 않는다.
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+
+meshConfig:
+  # Envoy 메트릭은 별도로 수집한다(기존 9091 수집과 중복 방지).
+  enablePrometheusMerge: false
+  # 앱과 Outbox에 이미 재시도가 있어 Istio 기본 재시도(2회)를 끈다.
+  defaultHttpRetryPolicy:
+    attempts: 0
