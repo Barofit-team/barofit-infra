@@ -1,0 +1,34 @@
+# BaroFit prod 기본 EC2NodeClass
+# Terraform(eks_karpenter.tf, network.tf)에서 생성한 Node Role,
+# private-app 서브넷, 클러스터 기본 보안그룹을 discovery 태그로 탐색한다.
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: default
+spec:
+  amiSelectorTerms:
+    - alias: al2023@latest
+  role: barofit-prod-karpenter-node-role
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: barofit-prod
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: barofit-prod
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs:
+        volumeSize: 30Gi
+        volumeType: gp3
+        encrypted: true
+        deleteOnTermination: true
+  metadataOptions:
+    httpEndpoint: enabled
+    httpProtocolIPv6: disabled
+    httpPutResponseHopLimit: 2
+    httpTokens: required
+  tags:
+    Project: barofit
+    Environment: prod
+    ManagedBy: karpenter
+    karpenter.sh/discovery: barofit-prod
