@@ -70,5 +70,8 @@ jobs:
             echo "PASS: ${MATCH}"
           done
 
+      - name: Verify production DB connection budget and negative cases
+        run: python3 -m unittest discover -s scripts/tests -p test_database_connection_budget.py
+
       - name: Validation completed
         run: echo "BaroFit Helm validation passed"
