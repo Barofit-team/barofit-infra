@@ -1,0 +1,24 @@
+dependencies:
+- name: identity
+  repository: file://../charts/identity
+  version: 0.1.0
+- name: routine
+  repository: file://../charts/routine
+  version: 0.1.0
+- name: workout
+  repository: file://../charts/workout
+  version: 0.1.0
+- name: analytics
+  repository: file://../charts/analytics
+  version: 0.1.0
+- name: report
+  repository: file://../charts/report
+  version: 0.1.0
+- name: coach
+  repository: file://../charts/coach
+  version: 0.1.0
+- name: gateway
+  repository: file://../charts/gateway
+  version: 0.1.0
+digest: sha256:b6d2f1ce70d24bcc8478e831c09b8fb8c0650c722753caa10085fe17b0ab3adc
+generated: "2026-12-16T10:32:47.775603+09:00"

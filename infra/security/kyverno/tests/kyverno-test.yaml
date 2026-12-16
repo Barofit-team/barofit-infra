@@ -1,0 +1,552 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: barofit-guardrails
+policies:
+- ../policies/require-resources.yaml
+- ../policies/approved-images.yaml
+- ../policies/safe-permissions.yaml
+resources:
+- namespaces.yaml
+- resources.yaml
+results:
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - valid
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - valid
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - valid
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-requests
+  result: fail
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-requests
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-requests
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-limits
+  result: fail
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-limits
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-limits
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - zero-cpu
+  result: fail
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - zero-cpu
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - zero-cpu
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - zero-memory
+  result: fail
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - zero-memory
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - zero-memory
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - unknown-image
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - unknown-image
+  result: fail
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - unknown-image
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - lookalike-registry
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - lookalike-registry
+  result: fail
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - lookalike-registry
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - latest-tag
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - latest-tag
+  result: fail
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - latest-tag
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - no-image-tag
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - no-image-tag
+  result: fail
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - no-image-tag
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - privileged
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - privileged
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - privileged
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - escalation
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - escalation
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - escalation
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-escalation
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-escalation
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - missing-escalation
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - dangerous-capability
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - dangerous-capability
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - dangerous-capability
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostnetwork
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostnetwork
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostnetwork
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostpid
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostpid
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostpid
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostipc
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostipc
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostipc
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostpath
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostpath
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - hostpath
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - init-missing-resources
+  result: fail
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - init-missing-resources
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - init-missing-resources
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - init-privileged
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - init-privileged
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - init-privileged
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - ephemeral-privileged
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - ephemeral-privileged
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Pod
+  resources:
+  - ephemeral-privileged
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Deployment
+  resources:
+  - deployment-good
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Deployment
+  resources:
+  - deployment-good
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Deployment
+  resources:
+  - deployment-good
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Deployment
+  resources:
+  - deployment-bad
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Deployment
+  resources:
+  - deployment-bad
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Deployment
+  resources:
+  - deployment-bad
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: StatefulSet
+  resources:
+  - statefulset-good
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: StatefulSet
+  resources:
+  - statefulset-good
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: StatefulSet
+  resources:
+  - statefulset-good
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: StatefulSet
+  resources:
+  - statefulset-bad
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: StatefulSet
+  resources:
+  - statefulset-bad
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: StatefulSet
+  resources:
+  - statefulset-bad
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: DaemonSet
+  resources:
+  - daemonset-good
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: DaemonSet
+  resources:
+  - daemonset-good
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: DaemonSet
+  resources:
+  - daemonset-good
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: DaemonSet
+  resources:
+  - daemonset-bad
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: DaemonSet
+  resources:
+  - daemonset-bad
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: DaemonSet
+  resources:
+  - daemonset-bad
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Job
+  resources:
+  - job-good
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Job
+  resources:
+  - job-good
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Job
+  resources:
+  - job-good
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: Job
+  resources:
+  - job-bad
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: Job
+  resources:
+  - job-bad
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: Job
+  resources:
+  - job-bad
+  result: fail
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: CronJob
+  resources:
+  - cronjob-good
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: CronJob
+  resources:
+  - cronjob-good
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: CronJob
+  resources:
+  - cronjob-good
+  result: pass
+- policy: barofit-require-resources
+  isValidatingPolicy: true
+  kind: CronJob
+  resources:
+  - cronjob-bad
+  result: pass
+- policy: barofit-approved-images
+  isValidatingPolicy: true
+  kind: CronJob
+  resources:
+  - cronjob-bad
+  result: pass
+- policy: barofit-safe-permissions
+  isValidatingPolicy: true
+  kind: CronJob
+  resources:
+  - cronjob-bad
+  result: fail
