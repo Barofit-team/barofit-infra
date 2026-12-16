@@ -27,7 +27,11 @@ spec:
     metadata:
       labels:
         {{- include "workout.labels" . | nindent 8 }}
+        sidecar.istio.io/inject: "true"
       annotations:
+        # 수신(Gateway, WebSocket, 9091)은 Envoy를 거치지 않고, 다른 서비스 호출(Service CIDR)만 Envoy로 보낸다.
+        traffic.sidecar.istio.io/includeInboundPorts: ""
+        traffic.sidecar.istio.io/includeOutboundIPRanges: "172.20.0.0/16"
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       {{- if .Values.maintenance.enabled }}
