@@ -51,6 +51,7 @@ spec:
           labelSelector:
             matchLabels:
               {{- include "workout.selectorLabels" . | nindent 14 }}
+      serviceAccountName: {{ include "workout.name" . }}
       containers:
         - name: workout
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag | default "latest" }}"

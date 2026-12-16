@@ -43,6 +43,7 @@ spec:
             matchLabels:
               app.kubernetes.io/name: {{ include "workout.name" . }}-canary
               barofit.io/track: canary
+      serviceAccountName: {{ include "workout.name" . }}
       containers:
         - name: workout
           image: "{{ .Values.image.repository }}:{{ $tag }}"
