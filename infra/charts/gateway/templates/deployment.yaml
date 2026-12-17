@@ -33,6 +33,10 @@ spec:
         # nginx.conf ConfigMap이 바뀌면(예: resolverIp 재조회) 파드가 재생성되도록
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- if ((.Values.global | default dict).accessControl | default dict).enabled }}
+      automountServiceAccountToken: false
+      serviceAccountName: {{ include "gateway.name" . }}
+      {{- end }}
       {{- if .Values.maintenance.enabled }}
       terminationGracePeriodSeconds: 75
       affinity:

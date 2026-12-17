@@ -30,6 +30,10 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- if ((.Values.global | default dict).accessControl | default dict).enabled }}
+      automountServiceAccountToken: false
+      serviceAccountName: {{ include "routine.name" . }}
+      {{- end }}
       {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
       {{- with $nodeSelector }}
       nodeSelector:
