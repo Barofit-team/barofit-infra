@@ -1,5 +1,6 @@
 global:
   tracing:
+    environment: production
     enabled: true
     endpoint: http://barofit-collector.monitoring.svc.cluster.local:4318
     agentImage: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-otel-agent:2.34.0-da44154@sha256:af8b722f05864c8744a75b37c1e82435fba46df0ed1a968e42cfbd79db455ec3
