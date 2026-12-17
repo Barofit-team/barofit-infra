@@ -39,6 +39,11 @@ spec:
             matchLabels:
               app.kubernetes.io/name: {{ include "analytics.name" . }}-canary
               barofit.io/track: canary
+      {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: analytics
           image: "{{ .Values.image.repository }}:{{ $tag }}"
