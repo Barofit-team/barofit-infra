@@ -526,9 +526,20 @@ jobs:
 
             echo "Validating rendered image: $image"
 
-            docker run --rm \
-              -v "/tmp/nginx-$stage.conf:/etc/nginx/conf.d/default.conf:ro" \
-              "$image" nginx -t
+            # Use the rendered command too: tracing images load their dynamic module via -g.
+            python3 - "$manifest" "/tmp/nginx-$stage.conf" <<'PYNGINX'
+          import subprocess, sys, yaml
+          docs = list(yaml.safe_load_all(open(sys.argv[1])))
+          gateway = next(c for d in docs if d and d.get("kind") == "Deployment"
+                         for c in d["spec"]["template"]["spec"]["containers"] if c["name"] == "gateway")
+          command = list(gateway.get("args", ["nginx"]))
+          assert command[0] == "nginx"
+          command.insert(1, "-t")
+          subprocess.run(["docker", "run", "--rm", "--add-host",
+                          "barofit-collector.monitoring.svc.cluster.local:127.0.0.1",
+                          "-v", sys.argv[2] + ":/etc/nginx/conf.d/default.conf:ro",
+                          gateway["image"], *command], check=True)
+          PYNGINX
 
             echo "PASS: NGINX $stage"
           done

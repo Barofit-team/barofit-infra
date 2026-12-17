@@ -1,0 +1,4 @@
+apiVersion: v2
+name: barofit-tracing
+version: 0.1.0
+description: Internal OTLP collection, bounded tail sampling and Tempo storage
