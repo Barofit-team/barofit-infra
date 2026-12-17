@@ -9,6 +9,10 @@ on:
         required: true
         type: choice
         options: [verification, prod]
+      drift:
+        description: 'Read-only check; fail only for actionable configuration changes'
+        type: boolean
+        default: false
       apply:
         description: 'Request manual approval to apply the verification saved plan'
         type: boolean
@@ -42,8 +46,10 @@ jobs:
         env:
           STACK: ${{ inputs.stack || 'verification' }}
           REQUEST_APPLY: ${{ inputs.apply }}
+          REQUEST_DRIFT: ${{ inputs.drift }}
         run: |
           test "$STACK" = verification -o "$GITHUB_REF" = refs/heads/main
+          if [ "$REQUEST_APPLY" = true ] && [ "$REQUEST_DRIFT" = true ]; then exit 1; fi
           if [ "$REQUEST_APPLY" = true ]; then python scripts/terraform/check_environment.py; fi
           if [ "$STACK" = prod ] && [ "$REQUEST_APPLY" = true ]; then
             echo 'Production apply is deliberately not enabled.'
@@ -63,10 +69,12 @@ jobs:
         env:
           STACK: ${{ inputs.stack || 'verification' }}
           TF_PROD_INPUTS_VERSION: ${{ vars.TF_PROD_INPUTS_VERSION }}
+          REQUEST_DRIFT: ${{ inputs.drift }}
         run: |
           mkdir -p "$RUNNER_TEMP/public-plan"
           args=()
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$STACK" = verification ]; then args+=(--publish); fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$STACK" = verification ] && [ "$REQUEST_DRIFT" != true ]; then args+=(--publish); fi
+          if [ "$REQUEST_DRIFT" = true ]; then args+=(--fail-on-changes); fi
           python scripts/terraform/operations.py plan --stack "$STACK" "${args[@]}" --summary "$RUNNER_TEMP/public-plan/summary.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -113,36 +121,22 @@ jobs:
           path: ${{ runner.temp }}/post-apply-summary.json
           retention-days: 14
           if-no-files-found: error
-  drift:
+  scheduled-dispatch:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix: {stack: [prod, verification]}
-    concurrency:
-      group: terraform-state-${{ matrix.stack }}
-      cancel-in-progress: false
-    permissions: {contents: read, id-token: write}
+    permissions: {contents: read, actions: write}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {persist-credentials: false}
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
-        with: {terraform_version: '1.15.9', terraform_wrapper: false}
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
-        with:
-          role-to-assume: ${{ matrix.stack == 'prod' && vars.TF_PROD_PLAN_ROLE || vars.TF_VERIFICATION_PLAN_ROLE }}
-          aws-region: ap-northeast-2
-          allowed-account-ids: '373514675861'
-          role-duration-seconds: 900
-      - name: Detect actionable configuration drift
+      - name: Dispatch read-only drift jobs from trusted main
         env:
-          STACK: ${{ matrix.stack }}
-          TF_PROD_INPUTS_VERSION: ${{ vars.TF_PROD_INPUTS_VERSION }}
-        run: python scripts/terraform/operations.py plan --stack "$STACK" --fail-on-changes --summary "$RUNNER_TEMP/drift-summary.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: redacted-drift-${{ matrix.stack }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/drift-summary.json
-          retention-days: 14
-          if-no-files-found: warn
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PYDISPATCH'
+          import json, os, urllib.request
+          url='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/workflows/terraform-operations.yml/dispatches'
+          for stack in ['verification','prod']:
+              data={'ref':'main','inputs':{'stack':stack,'apply':'false','drift':'true'}}
+              request=urllib.request.Request(url,data=json.dumps(data).encode(),method='POST',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
+              with urllib.request.urlopen(request,timeout=30) as response:
+                  assert response.status==204
+              print('Dispatched read-only main drift check:',stack)
+          PYDISPATCH
