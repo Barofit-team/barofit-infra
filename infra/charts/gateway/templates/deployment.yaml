@@ -66,6 +66,8 @@ spec:
             preStop:
               sleep:
                 seconds: 10
+          {{- end }}
+          {{- if or .Values.maintenance.enabled $tracing.enabled }}
           # Official pinned image declares STOPSIGNAL SIGQUIT; bound open WS workers.
           args: ["nginx", "-g", "{{ if $tracing.enabled }}load_module /etc/nginx/modules/ngx_otel_module.so; {{ end }}daemon off; worker_shutdown_timeout 40s;"]
           {{- end }}
