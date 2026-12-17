@@ -1,3 +1,4 @@
+{{- $tracing := ((.Values.global | default dict).tracing | default dict) -}}
 {{- $availability := (.Values.global | default dict).availability | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -42,6 +43,11 @@ spec:
                 matchLabels:
                   {{- include "gateway.selectorLabels" . | nindent 18 }}
       {{- end }}
+      {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: gateway
           {{- with .Values.image.digest }}
@@ -49,15 +55,21 @@ spec:
           {{- fail "image.digest must be sha256:<64 hex>" }}
           {{- end }}
           {{- end }}
+          {{- if $tracing.enabled }}
+          image: {{ .Values.tracing.image | quote }}
+          {{- else }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ with .Values.image.digest }}@{{ . }}{{ end }}"
+          {{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- if .Values.maintenance.enabled }}
           lifecycle:
             preStop:
               sleep:
                 seconds: 10
+          {{- end }}
+          {{- if or .Values.maintenance.enabled $tracing.enabled }}
           # Official pinned image declares STOPSIGNAL SIGQUIT; bound open WS workers.
-          args: ["nginx", "-g", "daemon off; worker_shutdown_timeout 40s;"]
+          args: ["nginx", "-g", "{{ if $tracing.enabled }}load_module /etc/nginx/modules/ngx_otel_module.so; {{ end }}daemon off; worker_shutdown_timeout 40s;"]
           {{- end }}
           ports:
             - name: http

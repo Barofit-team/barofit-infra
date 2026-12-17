@@ -1,0 +1,31 @@
+name: Distributed tracing validation
+on:
+  pull_request:
+    paths: ['infra/tracing/**', 'infra/charts/**', 'infra/values-ecr-prod.yaml', 'infra/monitoring/values.yaml', 'scripts/tracing/**', 'tests/tracing/**', '.github/workflows/tracing-validate.yml']
+  push:
+    branches: [dev, main]
+    paths: ['infra/tracing/**', 'infra/charts/**', 'scripts/tracing/**', 'tests/tracing/**']
+permissions: {contents: read}
+jobs:
+  tracing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4.3.1
+        with: {version: v3.17.3}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install PyYAML==6.0.3
+      - run: python -m unittest discover -s tests/tracing -v
+      - name: Render and validate runtime configurations
+        run: |
+          helm lint infra/tracing
+          helm template tracing infra/tracing -n monitoring > /tmp/tracing.yaml
+          python - <<'PY'
+          import yaml,pathlib
+          docs=list(yaml.safe_load_all(open('/tmp/tracing.yaml')))
+          c=next(x for x in docs if x and x['kind']=='ConfigMap' and x['metadata']['name']=='barofit-tracing')
+          for name,text in c['data'].items():pathlib.Path('/tmp/'+name).write_text(text)
+          PY
+          docker run --rm -v /tmp/config.alloy:/etc/config.alloy:ro grafana/alloy:v1.21.3@sha256:8ab871206bd2d8f89277f53abffee5f452a293980788d52f85fa183a87a505a4 validate /etc/config.alloy
+          docker run --rm -v /tmp/tempo.yaml:/etc/tempo.yaml:ro grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731 -config.file=/etc/tempo.yaml -config.verify=true

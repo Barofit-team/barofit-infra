@@ -1,0 +1,98 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: barofit-tempo
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ .Values.tempo.storageClass }}
+  resources:
+    requests:
+      storage: {{ .Values.tempo.size }}
+---
+{{- range $name, $cfg := dict "tempo" .Values.tempo "collector" .Values.collector }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: barofit-{{ $name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: barofit-{{ $name }}}
+  template:
+    metadata:
+      labels: {app: barofit-{{ $name }}}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        fsGroup: 10001
+      {{- with $.Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $cfg.image }}
+          {{- if eq $name "tempo" }}
+          args: ["-target=all", "-config.file=/etc/tracing/tempo.yaml"]
+          {{- else }}
+          args: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy", "/etc/tracing/config.alloy"]
+          {{- end }}
+          ports:
+            - {name: otlp-grpc, containerPort: 4317}
+            {{- if eq $name "collector" }}
+            - {name: otlp-http, containerPort: 4318}
+            - {name: http, containerPort: 12345}
+            {{- else }}
+            - {name: http, containerPort: 3200}
+            {{- end }}
+          resources: {{ toYaml $cfg.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: {{ if eq $name "tempo" }}/ready{{ else }}/-/ready{{ end }}, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: {{ if eq $name "tempo" }}/ready{{ else }}/-/healthy{{ end }}, port: http}
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          volumeMounts:
+            - {name: config, mountPath: /etc/tracing, readOnly: true}
+            - {name: storage, mountPath: {{ if eq $name "tempo" }}/var/tempo{{ else }}/var/lib/alloy{{ end }}}
+      volumes:
+        - name: config
+          configMap: {name: barofit-tracing}
+        - name: storage
+          {{- if eq $name "tempo" }}
+          persistentVolumeClaim: {claimName: barofit-tempo}
+          {{- else }}
+          emptyDir: {sizeLimit: 256Mi}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: barofit-{{ $name }}
+spec:
+  type: ClusterIP
+  selector: {app: barofit-{{ $name }}}
+  ports:
+    - {name: otlp-grpc, port: 4317, targetPort: otlp-grpc}
+    {{- if eq $name "collector" }}
+    - {name: otlp-http, port: 4318, targetPort: otlp-http}
+    - {name: http, port: 12345, targetPort: http}
+    {{- else }}
+    - {name: http, port: 3200, targetPort: http}
+    {{- end }}
+---
+{{- end }}

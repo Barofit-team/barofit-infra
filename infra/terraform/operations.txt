@@ -1,0 +1,31 @@
+Terraform 운영 자동화 범위
+- verification: PR에서 실제 AWS plan. main에서 saved plan→독립 수동 승인→같은 binary plan apply→후속 plan 0 확인.
+- prod: trusted main에서만 읽기 plan·매일09:10 KST 드리프트 검사. 운영 apply와 운영 쓰기 IAM 권한은 비활성.
+- 포크 PR에는 AWS 자격증명을 발급하지 않는다. prod state는 PR 코드에 제공하지 않는다.
+
+보호 장치
+- 기존 S3 state의 암호화·버전 관리·native lock 유지. 별도 verification state 사용.
+- OIDC trust는 불변 조직/레포 ID, main/PR/environment subject에 정확히 한정.
+- 검증 apply 역할은 전용 로그 그룹1개와 그 state만 변경 가능. RDS/EKS/IAM 쓰기 및 prod state 읽기 불가.
+- 검증 원본 plan은 비공개 S3의 object version·SHA256·source commit·provider lock으로 고정. 1시간 후 만료 판정.
+- source가 현재 main과 다르거나 state가 갱신되면 재계획. 삭제·교체·다른 리소스는 거부.
+- 새 S3 입력에는 CIDR만 저장. prod 비밀번호는 기존 state에서 runner 임시 공간에만 읽는다.
+- prod 원본 plan은 업로드하지 않는다. public artifact에는 리소스 값 없는 JSON 요약만 제공한다.
+- operations/plans/ 접두사만1일 후 만료/이전버전2일 후 정리. prod/infra.tfstate 및 백업 버전에는 만료 적용 안 함.
+- approval 환경이 없거나 자기승인/관리자우회/다른 브랜치를 허용하면 AWS credentials 요청 전에 실패한다.
+
+사용
+1. 정적CI: fmt, 잠금파일 readonly init(backend=false), validate, 운영 제어 테스트.
+2. PR cloud plan은 verification에 한정. prod 변경의 PR에서는 정적검사를 하고, trusted main에서 cloud plan을 수행한다.
+3. Actions → Terraform operations → Run workflow(main) → stack verification/prod, apply false로 plan만 확인.
+4. 검증 리소스 적용: main, stack verification, apply true. plan 요약과 hash 확인 후 다른 계정 reviewer가 승인한다.
+5. drift 재현은 verification 로그 그룹의 VerificationState 태그만 외부에서 변경. 새 plan에서 update1을 확인하고 승인 후 복구한다.
+6. stack all은 기본 브랜치의 예약 전달 경로를 수동 재현한다. 항상 main의 읽기 drift만 실행하며 apply=true는 거부한다.
+7. 일정 검사는 액션 가능한 resource_changes가 있을 때만 실패. resource_drift의 computed 값 갱신은 정보로 분리한다.
+8. plan 만료 또는 main 변경 시 이전 실행을 취소하고 새 실행에서 plan/승인을 다시 한다.
+
+제한
+기본 브랜치 dev의 cron은 AWS 자격증명 없이 main의 읽기 검사만 dispatch한다. prod 역할은 main subject 제한을 유지한다.
+운영 전체 apply, 운영 리소스 자동 복구, 별도 환경의 전체 EKS/RDS 재현은 아직 제공하지 않는다.
+드리프트가 발견돼도 운영은 자동 apply하지 않는다. S3 state를 되돌리는 작업도 자동 실행하지 않는다.
+이 작업의 로그 그룹 시연과 실서비스 전체 장애 복구를 동일한 범위로 표현하지 않는다.

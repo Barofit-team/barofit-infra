@@ -1,4 +1,11 @@
 global:
+  tracing:
+    environment: production
+    enabled: true
+    endpoint: http://barofit-collector.monitoring.svc.cluster.local:4318
+    agentImage: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-otel-agent:2.34.0-da44154@sha256:af8b722f05864c8744a75b37c1e82435fba46df0ed1a968e42cfbd79db455ec3
+  nodeSelector:
+    node-role: workload
   availability:
     enabled: true
   databaseConnectionBudget:
@@ -19,6 +26,19 @@ identity:
     enabled: true
     replicaCount: 1
     imageTag: "94417e7"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 335Mi
+      limits:
+        cpu: "1"
+        memory: 544Mi
+  # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
+  resources:
+    requests:
+      memory: 335Mi
+    limits:
+      memory: 544Mi
 routine:
   autoscaling:
     maxReplicas: 3
@@ -30,9 +50,22 @@ routine:
     enabled: true
     replicaCount: 1
     imageTag: "ae207eb"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 369Mi
+      limits:
+        cpu: "1"
+        memory: 544Mi
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
     tag: "e94da31"
+  # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
+  resources:
+    requests:
+      memory: 369Mi
+    limits:
+      memory: 544Mi
 workout:
   maintenance:
     enabled: true
@@ -49,14 +82,21 @@ workout:
     replicaCount: 1
     # The previous canary image was removed from ECR; use the verified stable baseline.
     imageTag: "ab3e877"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 384Mi
+      limits:
+        cpu: "1"
+        memory: 640Mi
   # Active production overrides: Argo CD renders this file.
   resources:
     requests:
-      cpu: 500m
-      memory: 320Mi
+      cpu: 250m
+      memory: 384Mi
     limits:
       cpu: "2"
-      memory: 512Mi
+      memory: 640Mi
   config:
     SERVER_SHUTDOWN: graceful
     SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 30s
@@ -77,6 +117,19 @@ analytics:
     enabled: true
     replicaCount: 1
     imageTag: "b143117"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 309Mi
+      limits:
+        cpu: "1"
+        memory: 480Mi
+  # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
+  resources:
+    requests:
+      memory: 309Mi
+    limits:
+      memory: 480Mi
 report:
   autoscaling:
     behavior:
@@ -94,6 +147,20 @@ report:
     enabled: true
     replicaCount: 1
     imageTag: "e2e93d9"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 328Mi
+      limits:
+        cpu: "1"
+        memory: 464Mi
+  # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
+  resources:
+    requests:
+      cpu: 150m
+      memory: 328Mi
+    limits:
+      memory: 464Mi
 coach:
   autoscaling:
     maxReplicas: 3
@@ -106,6 +173,13 @@ coach:
     enabled: true
     replicaCount: 1
     imageTag: "59a0184"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
 postgres:
   enabled: false
 gateway:
@@ -121,6 +195,9 @@ gateway:
   resources:
     requests:
       cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
   nginx:
     resolverIp: 172.20.0.10
   serviceCanary:

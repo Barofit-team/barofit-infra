@@ -1,0 +1,45 @@
+# Karpenter Helm values for barofit-prod
+# Chart: oci://public.ecr.aws/karpenter/karpenter
+# Namespace: kube-system
+#
+# Pod Identity Association(eks_karpenter.tf)이 kube-system/karpenter
+# ServiceAccount와 매핑되어 있으므로 serviceAccount.name을 고정한다.
+
+replicas: 2
+
+serviceAccount:
+  create: true
+  name: karpenter
+
+settings:
+  clusterName: barofit-prod
+  interruptionQueue: barofit-prod-karpenter-interruption
+
+controller:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1
+      memory: 1Gi
+
+# Karpenter 컨트롤러는 자신이 프로비저닝하는 노드가 아닌
+# 시스템 전용 Managed Node Group(barofit-prod-ng)에만 배치한다.
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: karpenter.sh/nodepool
+              operator: DoesNotExist
+            - key: eks.amazonaws.com/nodegroup
+              operator: In
+              values:
+                - barofit-prod-ng
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - topologyKey: kubernetes.io/hostname
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: karpenter

@@ -55,7 +55,7 @@ spec:
       "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine@sha256:", "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-workout@sha256:",
       "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-analytics@sha256:", "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-report@sha256:",
       "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach@sha256:", "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-admin@sha256:",
-      "nginx:", "nginx@sha256:", "docker.io/library/nginx:", "docker.io/library/nginx@sha256:", "quay.io/prometheuscommunity/postgres-exporter:",
+      "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-otel-agent:", "373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-otel-agent@sha256:", "nginx:", "nginx@sha256:", "docker.io/library/nginx:", "docker.io/library/nginx@sha256:", "quay.io/prometheuscommunity/postgres-exporter:",
       "grafana/k6:", "docker.io/grafana/k6:", "postgres:", "docker.io/library/postgres:", "docker.io/istio/proxyv2:", "docker.io/istio/proxyv2@sha256:",
       "istio/proxyv2:", "istio/proxyv2@sha256:"]'
   validations:

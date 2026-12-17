@@ -1,3 +1,4 @@
+{{- $tracing := ((.Values.global | default dict).tracing | default dict) -}}
 {{- $availability := (.Values.global | default dict).availability | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -43,6 +44,27 @@ spec:
           labelSelector:
             matchLabels:
               {{- include "analytics.selectorLabels" . | nindent 14 }}
+      {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $tracing.enabled }}
+      initContainers:
+        - name: otel-agent
+          image: {{ required "global.tracing.agentImage is required when tracing is enabled" $tracing.agentImage | quote }}
+          command: ["/bin/sh", "-ec"]
+          args: ["cp /opt/otel/opentelemetry-javaagent.jar /otel/agent.jar && chmod 0444 /otel/agent.jar"]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: otel-agent, mountPath: /otel}
+      {{- end }}
       containers:
         - name: analytics
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag | default "latest" }}"
@@ -72,6 +94,36 @@ spec:
                 name: {{ . }}
             {{- end }}
           env:
+            {{- if $tracing.enabled }}
+            - name: JAVA_TOOL_OPTIONS
+              value: {{ printf "%s -XX:MaxMetaspaceSize=208m -javaagent:/otel/agent.jar" (.Values.config.JAVA_TOOL_OPTIONS | default "") | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: {{ include "analytics.name" . | quote }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: {{ printf "deployment.environment.name=%s,k8s.namespace.name=%s" ($tracing.environment | default .Release.Namespace) .Release.Namespace | quote }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ required "global.tracing.endpoint is required when tracing is enabled" $tracing.endpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "http/protobuf"
+            - name: OTEL_EXPORTER_OTLP_TIMEOUT
+              value: "2000"
+            - name: OTEL_TRACES_SAMPLER
+              value: "parentbased_always_on"
+            - name: OTEL_PROPAGATORS
+              value: "tracecontext"
+            - name: OTEL_METRICS_EXPORTER
+              value: "none"
+            - name: OTEL_LOGS_EXPORTER
+              value: "none"
+            - name: OTEL_INSTRUMENTATION_JDBC_DATASOURCE_ENABLED
+              value: "true"
+            - name: OTEL_INSTRUMENTATION_COMMON_DB_STATEMENT_SANITIZER_ENABLED
+              value: "true"
+            - name: OTEL_INSTRUMENTATION_JDBC_EXPERIMENTAL_CAPTURE_QUERY_PARAMETERS
+              value: "false"
+            - name: LOGGING_PATTERN_LEVEL
+              value: "%5p trace_id=%X{trace_id:-} span_id=%X{span_id:-}"
+            {{- end }}
             {{- if $availability.enabled }}
             - name: SERVER_SHUTDOWN
               value: graceful
@@ -103,6 +155,9 @@ spec:
                   name: {{ .Values.secrets.postgresSecretName }}
                   key: DB_PASSWORD
           volumeMounts:
+            {{- if $tracing.enabled }}
+            - {name: otel-agent, mountPath: /otel, readOnly: true}
+            {{- end }}
             - name: jwt-keys
               mountPath: /run/secrets/jwt
               readOnly: true
@@ -133,6 +188,10 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:
+        {{- if $tracing.enabled }}
+        - name: otel-agent
+          emptyDir: {sizeLimit: 40Mi}
+        {{- end }}
         - name: jwt-keys
           secret:
             secretName: {{ .Values.secrets.jwtSecretName }}

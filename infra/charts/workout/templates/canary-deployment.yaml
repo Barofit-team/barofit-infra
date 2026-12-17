@@ -44,6 +44,11 @@ spec:
               app.kubernetes.io/name: {{ include "workout.name" . }}-canary
               barofit.io/track: canary
       serviceAccountName: {{ include "workout.name" . }}
+      {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: workout
           image: "{{ .Values.image.repository }}:{{ $tag }}"
@@ -124,7 +129,7 @@ spec:
             allowPrivilegeEscalation: false
             privileged: false
           resources:
-            {{- toYaml .Values.resources | nindent 12 }}
+            {{- toYaml (default .Values.resources .Values.canary.resources) | nindent 12 }}
       volumes:
         - name: jwt-keys
           secret:
