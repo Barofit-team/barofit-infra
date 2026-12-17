@@ -130,6 +130,16 @@ resource "aws_iam_role_policy" "operations" {
 # Metadata refresh only. No customer S3 objects, log events or Secrets Manager values.
 data "aws_iam_policy_document" "prod_refresh" {
   statement {
+    sid       = "DescribeOnlyExistingAlertSecret"
+    actions   = ["secretsmanager:DescribeSecret"]
+    resources = ["arn:aws:secretsmanager:ap-northeast-2:373514675861:secret:barofit/prod/monitoring-discord-*"]
+  }
+  statement {
+    sid       = "HeadExistingProfileBucket"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::barofit-profile-images"]
+  }
+  statement {
     actions   = ["ec2:Describe*", "eks:Describe*", "eks:List*", "rds:Describe*", "rds:ListTagsForResource", "ecr:DescribeRepositories", "ecr:GetLifecyclePolicy", "ecr:ListTagsForResource", "route53:Get*", "route53:List*", "acm:DescribeCertificate", "acm:ListTagsForCertificate", "acm:ListCertificates", "iam:GetRole", "iam:GetRolePolicy", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:GetOpenIDConnectProvider", "iam:GetInstanceProfile", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies", "iam:ListInstanceProfilesForRole", "iam:ListRoleTags", "iam:ListPolicyTags", "iam:ListOpenIDConnectProviderTags", "cloudfront:GetDistribution", "cloudfront:ListTagsForResource", "cloudfront:GetOriginAccessControl", "sqs:GetQueueAttributes", "sqs:ListQueueTags", "events:DescribeRule", "events:ListTagsForResource", "events:ListTargetsByRule", "logs:ListTagsForResource", "lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:GetPolicy", "lambda:ListVersionsByFunction", "lambda:ListTags"]
     resources = ["*"]
   }
