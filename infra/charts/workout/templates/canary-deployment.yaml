@@ -35,6 +35,9 @@ spec:
         traffic.sidecar.istio.io/includeOutboundIPRanges: "172.20.0.0/16"
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- if ((.Values.global | default dict).accessControl | default dict).enabled }}
+      automountServiceAccountToken: false
+      {{- end }}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname

@@ -53,12 +53,17 @@ jobs:
           echo 'Expected rejection confirmed: missing limits cannot pass CI'
       - name: Build Helm dependencies
         run: helm dependency build infra/umbrella
+      - name: Service access regression tests
+        run: python -m unittest discover -s scripts/tests -p test_access_control.py
       - name: Check actual production and development manifests
         shell: bash
         run: |
           set -euo pipefail
           for environment in prod dev; do
             helm template barofit infra/umbrella --namespace barofit -f "infra/values-ecr-${environment}.yaml" > "/tmp/rendered-${environment}.yaml"
+            if [ "$environment" = prod ]; then
+              python scripts/security/validate_access_control.py "/tmp/rendered-${environment}.yaml"
+            fi
             python scripts/security/prepare_rendered_workloads.py --input "/tmp/rendered-${environment}.yaml" --output "/tmp/workloads-${environment}.yaml"
             kyverno apply infra/security/kyverno/policies --resource "/tmp/workloads-${environment}.yaml" --detailed-results
           done

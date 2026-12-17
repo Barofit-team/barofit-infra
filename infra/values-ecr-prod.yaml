@@ -1,4 +1,6 @@
 global:
+  accessControl:
+    enabled: true
   tracing:
     environment: production
     enabled: true

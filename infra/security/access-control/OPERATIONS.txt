@@ -1,0 +1,51 @@
+서비스별 접근 제어 운영 절차
+
+적용 범위
+- 프로덕션 7개 서비스, stable/canary 13개 Deployment에 전용 ServiceAccount 사용.
+- 기본 Kubernetes API 토큰 자동 마운트 중지. Pod Identity와 Istio의 명시적 projected token은 유지.
+- identity S3 PutObject/DeleteObject profile-images/* 범위는 이미 최소 권한이므로 유지.
+- ESO는 사용 중인 Secret 13개 이름과 AWS 생성 접미사 6자리만 허용. 값 읽기/메타데이터 조회 이외 권한 없음.
+- NetworkPolicy는 앱 이름으로 한정. admin, exporter, kube-system 등 다른 워크로드를 선택하지 않음.
+- global.accessControl.enabled=false인 dev에는 변경을 적용하지 않음.
+
+통신 경로
+- Gateway -> 6개 backend.
+- Routine -> Identity/Workout. Workout -> Identity/Routine/Analytics.
+- Analytics -> Workout. Report -> Routine/Workout.
+- Backend -> RDS 두 DB subnet의 TCP5432. Gateway는 DB 접근 불가.
+- DNS TCP/UDP53, Collector4317/4318, Istiod15012, Prometheus metrics 수집 유지.
+- ALB 두 public subnet -> Gateway8080. Admin/Coach -> Gateway8080 허용.
+- Identity/Workout/Report/Coach만 외부 TCP443 허용. 사설망·link-local·loopback 제외.
+- Identity만 Pod Identity agent169.254.170.23:80 허용. 노드 IMDS169.254.169.254는 허용하지 않음.
+
+적용 순서
+1. CNI 현재 버전의 enableNetworkPolicy=true 활성화. 기존 추가 설정이 있으면 병합해서 보존.
+   이 변경은 별도 정책이 없는 Pod의 통신을 차단하지 않음.
+2. verify_network_access.py prepare/before/enforce/after를 순서대로 실행.
+   격리 네임스페이스에서 같은 42개 TCP 조합을 전후 비교.
+3. dev PR 검토/CI 후 main 승격. Argo CD로 전용 계정/네트워크 정책 동기화.
+4. ESO 정책 JSON을 현재 정책의 새 버전으로 적용. 기존 default version을 복구용으로 보존.
+   Terraform 전체 apply를 하지 말고, 현재 변경 범위만 검토해 적용.
+5. 서비스 Ready, 외부 API, Prometheus scrape, OTLP 수집, ESO Ready를 확인.
+6. 테스트 namespace 삭제. 증빙에 Secret 값/토큰/credentials를 포함하지 않음.
+
+복구
+- Git revert로 global.accessControl.enabled=false 설정 후 Argo 동기화하면 NetworkPolicy가 prune됨.
+- 장애 시 긴급복구는 7개 barofit-access-* NetworkPolicy만 삭제 후 Git에도 즉시 반영.
+  selfHeal이 있으므로 live 삭제만으로 복구가 지속되지 않음.
+- ESO는 보존한 IAM 정책 default version으로 복구.
+- CNI 기능만 끄는 방식으로 운영 정책 전체를 무력화하지 말 것.
+
+한계와 예외
+- L3/L4 제한이며 HTTPS 목적지 도메인별 allowlist는 아님. 외부 API FQDN 통제는 별도 proxy/Cilium 등 필요.
+- AWS CNI standard mode는 신규 Pod 정책 구성 전 짧은 default-allow 구간이 있음.
+- 노드 자체/hostNetwork/root 관리자에 대한 보안 경계로 주장하지 않음.
+- namespace 내부에 Pod 생성 권한이 있으면 app label을 모방할 수 있으므로 배포 권한은 별도 RBAC/IAM으로 제한.
+- 같은 Pod 내부의 sidecar/app 프로세스 간 권한은 분리하지 않음.
+- IAM 결과는 명시적으로 simulation과 실제 요청을 구분해 기록.
+- 새로운 서비스 호출/Secret/ALB subnet이 생기면 matrix·정책·회귀 테스트를 함께 수정.
+
+근거
+https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html
+https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html
+https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html

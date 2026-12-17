@@ -1,0 +1,73 @@
+{
+  "services": {
+    "gateway": {
+      "port": 8080,
+      "calls": [
+        "identity",
+        "routine",
+        "workout",
+        "analytics",
+        "report",
+        "coach"
+      ]
+    },
+    "identity": {
+      "port": 8080,
+      "calls": [],
+      "https": true,
+      "podIdentity": true
+    },
+    "routine": {
+      "port": 8080,
+      "calls": [
+        "identity",
+        "workout"
+      ]
+    },
+    "workout": {
+      "port": 8080,
+      "calls": [
+        "identity",
+        "routine",
+        "analytics"
+      ],
+      "https": true
+    },
+    "analytics": {
+      "port": 8080,
+      "calls": [
+        "workout"
+      ]
+    },
+    "report": {
+      "port": 8080,
+      "calls": [
+        "routine",
+        "workout"
+      ],
+      "https": true
+    },
+    "coach": {
+      "port": 8000,
+      "calls": [],
+      "https": true
+    }
+  },
+  "albSubnets": [
+    "10.20.1.0/24",
+    "10.20.2.0/24"
+  ],
+  "dbSubnets": [
+    "10.20.21.0/24",
+    "10.20.22.0/24"
+  ],
+  "externalExceptions": [
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "169.254.0.0/16",
+    "127.0.0.0/8"
+  ],
+  "monitoringNamespace": "monitoring",
+  "istioNamespace": "istio-system"
+}
