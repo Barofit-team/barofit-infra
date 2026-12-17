@@ -25,7 +25,6 @@ class BusinessHoursTest(unittest.TestCase):
             spec = importlib.util.spec_from_file_location('schedule_handler', ROOT / 'handler.py')
             self.module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(self.module)
-        # Fake clock: the RDS/MNG waits must not really sleep.
         self.elapsed = 0
         fake_time = MagicMock()
         fake_time.monotonic.side_effect = lambda: self.elapsed
@@ -36,28 +35,36 @@ class BusinessHoursTest(unittest.TestCase):
         self.eks.describe_nodegroup.return_value = {'nodegroup': {
             'status': 'ACTIVE', 'scalingConfig': {'minSize': 2, 'maxSize': 3, 'desiredSize': 2}}}
         self.eks.update_nodegroup_config.return_value = {'update': {'id': 'update-id'}}
-        self.eks.describe_update.return_value = {'update': {'status': 'Successful'}}
-        self.karpenter_instances()
+        self.mng_sequence = [[]]
+        self.karpenter_ids = []
+        self._configure_ec2()
         self.database('available')
+
+    def _configure_ec2(self):
+        paginator = MagicMock()
+
+        def paginate(Filters):
+            names = {f['Name'] for f in Filters}
+            if 'tag:eks:nodegroup-name' in names:
+                ids = self.mng_sequence.pop(0) if len(self.mng_sequence) > 1 else self.mng_sequence[0]
+            else:
+                ids = self.karpenter_ids
+            reservations = [{'Instances': [{'InstanceId': i} for i in ids]}] if ids else []
+            return [{'Reservations': reservations}]
+
+        paginator.paginate.side_effect = paginate
+        self.ec2.get_paginator.return_value = paginator
 
     def advance(self, seconds):
         self.elapsed += seconds
 
     def database(self, *statuses):
-        """Report each status in turn, then keep reporting the last one."""
         remaining = list(statuses)
         self.rds.describe_db_instances.side_effect = lambda **_: {'DBInstances': [{
             'DBInstanceStatus': remaining.pop(0) if len(remaining) > 1 else remaining[0]}]}
 
-    def karpenter_instances(self, *instance_ids):
-        paginator = MagicMock()
-        reservations = [{'Instances': [{'InstanceId': i} for i in instance_ids]}] if instance_ids else []
-        paginator.paginate.return_value = [{'Reservations': reservations}]
-        self.ec2.get_paginator.return_value = paginator
-
     def at(self, hour, minute, action):
         clock = MagicMock()
-        # A Saturday confirms there is no unintended weekdays-only restriction.
         clock.now.return_value = datetime(2026, 11, 21, hour, minute)
         with patch.object(self.module, 'datetime', clock):
             return self.module.handler({'action': action}, None)
@@ -111,17 +118,25 @@ class BusinessHoursTest(unittest.TestCase):
             self.at(8, 30, 'start')
         self.eks.update_nodegroup_config.assert_not_called()
 
-    def test_stop_scales_mng_waits_then_terminates_karpenter_and_stops_db(self):
-        self.karpenter_instances('i-karpenter1', 'i-karpenter2')
-        statuses = ['InProgress', 'Successful']
-        self.eks.describe_update.side_effect = lambda **_: {'update': {'status': statuses.pop(0)}}
+    def test_stop_waits_for_mng_ec2_zero_then_terminates_karpenter_and_stops_db(self):
+        self.mng_sequence = [['i-mng1', 'i-mng2'], ['i-mng1'], []]
+        self.karpenter_ids = ['i-karpenter1', 'i-karpenter2']
         result = self.at(19, 0, 'stop')
         config = self.eks.update_nodegroup_config.call_args.kwargs['scalingConfig']
         self.assertEqual(config, {'minSize': 0, 'desiredSize': 0})
-        self.assertEqual(self.elapsed, 10)
+        self.assertEqual(self.elapsed, 20)
         self.ec2.terminate_instances.assert_called_once_with(InstanceIds=['i-karpenter1', 'i-karpenter2'])
         self.assertEqual(result['karpenter'], {'result': 'requested', 'terminated': ['i-karpenter1', 'i-karpenter2']})
         self.rds.stop_db_instance.assert_called_once_with(DBInstanceIdentifier='barofit-prod-postgres')
+
+    def test_stop_retry_still_waits_for_draining_mng_ec2_before_terminating_karpenter(self):
+        self.eks.describe_nodegroup.return_value['nodegroup']['scalingConfig'].update(minSize=0, desiredSize=0)
+        self.mng_sequence = [['i-mng1'], []]
+        self.karpenter_ids = ['i-karpenter1']
+        result = self.at(19, 1, 'stop')
+        self.assertEqual(result['eks']['result'], 'unchanged')
+        self.assertEqual(self.elapsed, 10)
+        self.ec2.terminate_instances.assert_called_once_with(InstanceIds=['i-karpenter1'])
 
     def test_stop_with_no_karpenter_nodes_skips_terminate(self):
         result = self.at(19, 0, 'stop')
@@ -129,11 +144,12 @@ class BusinessHoursTest(unittest.TestCase):
         self.assertEqual(result['karpenter'], {'result': 'unchanged', 'terminated': []})
         self.rds.stop_db_instance.assert_called_once_with(DBInstanceIdentifier='barofit-prod-postgres')
 
-    def test_failed_mng_update_does_not_terminate_karpenter_or_stop_db(self):
-        self.karpenter_instances('i-karpenter1')
-        self.eks.describe_update.return_value = {'update': {'status': 'Failed'}}
-        with self.assertRaisesRegex(RuntimeError, 'Failed'):
+    def test_mng_shutdown_timeout_does_not_terminate_karpenter_or_stop_db(self):
+        self.mng_sequence = [['i-mng1']]
+        self.karpenter_ids = ['i-karpenter1']
+        with self.assertRaisesRegex(RuntimeError, 'MNG timeout'):
             self.at(19, 0, 'stop')
+        self.assertEqual(self.elapsed, 240)
         self.ec2.terminate_instances.assert_not_called()
         self.rds.stop_db_instance.assert_not_called()
 
@@ -174,7 +190,7 @@ class BusinessHoursTest(unittest.TestCase):
         self.rds.stop_db_instance.assert_not_called()
 
     def test_status_only_reads_without_changing_resources(self):
-        self.karpenter_instances('i-karpenter1')
+        self.karpenter_ids = ['i-karpenter1']
         result = self.at(22, 0, 'status')
         self.assertEqual(result['karpenter'], {'count': 1, 'instanceIds': ['i-karpenter1']})
         self.eks.update_nodegroup_config.assert_not_called()
