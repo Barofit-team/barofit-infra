@@ -43,6 +43,7 @@ spec:
             matchLabels:
               app.kubernetes.io/name: {{ include "workout.name" . }}-canary
               barofit.io/track: canary
+      serviceAccountName: {{ include "workout.name" . }}
       {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
       {{- with $nodeSelector }}
       nodeSelector:

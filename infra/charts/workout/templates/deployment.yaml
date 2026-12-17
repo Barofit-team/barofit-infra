@@ -52,6 +52,7 @@ spec:
           labelSelector:
             matchLabels:
               {{- include "workout.selectorLabels" . | nindent 14 }}
+      serviceAccountName: {{ include "workout.name" . }}
       {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
       {{- with $nodeSelector }}
       nodeSelector:
