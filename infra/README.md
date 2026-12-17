@@ -279,7 +279,7 @@ helm uninstall cluster-autoscaler -n kube-system --kube-context <barofit-prod ku
 ### 10-2. Karpenter 설치 및 NodePool 적용
 
 ```bash
-export KARPENTER_VERSION="1.1.1"
+export KARPENTER_VERSION="1.15.5"
 helm upgrade --install karpenter oci://public.ecr.aws/karpenter/karpenter \
   --kube-context <barofit-prod kubeconfig context> \
   --version "${KARPENTER_VERSION}" \
