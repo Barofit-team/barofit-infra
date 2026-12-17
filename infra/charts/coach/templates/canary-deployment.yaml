@@ -61,11 +61,27 @@ spec:
             - secretRef:
                 name: {{ .Values.secrets.appSecretName }}
             {{- end }}
+            {{- $projected := dict }}
+            {{- if ((.Values.global | default dict).accessControl | default dict).enabled }}
+            {{- $projected = .Values.secrets.projectedSecretKeys | default dict }}
+            {{- end }}
             {{- range .Values.secrets.extraSecretRefs }}
+            {{- if not (hasKey $projected .) }}
             - secretRef:
                 name: {{ . }}
             {{- end }}
+            {{- end }}
           env:
+            {{- range $secret, $keys := $projected }}
+            {{- range $keys }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: {{ . }}
+                  optional: true
+            {{- end }}
+            {{- end }}
             - name: DB_POOL_MIN_SIZE
               value: {{ .Values.canary.dbPool.minSize | quote }}
             - name: DB_POOL_MAX_SIZE

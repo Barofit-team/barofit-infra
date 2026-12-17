@@ -90,11 +90,27 @@ spec:
             - secretRef:
                 name: {{ .Values.secrets.appSecretName }}
             {{- end }}
+            {{- $projected := dict }}
+            {{- if ((.Values.global | default dict).accessControl | default dict).enabled }}
+            {{- $projected = .Values.secrets.projectedSecretKeys | default dict }}
+            {{- end }}
             {{- range .Values.secrets.extraSecretRefs }}
+            {{- if not (hasKey $projected .) }}
             - secretRef:
                 name: {{ . }}
             {{- end }}
+            {{- end }}
           env:
+            {{- range $secret, $keys := $projected }}
+            {{- range $keys }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: {{ . }}
+                  optional: true
+            {{- end }}
+            {{- end }}
             {{- if $tracing.enabled }}
             - name: JAVA_TOOL_OPTIONS
               value: {{ printf "%s -XX:MaxMetaspaceSize=208m -javaagent:/otel/agent.jar" (.Values.config.JAVA_TOOL_OPTIONS | default "") | quote }}

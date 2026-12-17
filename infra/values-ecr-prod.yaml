@@ -133,6 +133,9 @@ analytics:
     limits:
       memory: 480Mi
 report:
+  secrets:
+    projectedSecretKeys:
+      barofit-openaillm-secrets: [OPENAI_API_KEY, OPENAI_MODEL]
   autoscaling:
     behavior:
       scaleUp:
@@ -164,6 +167,9 @@ report:
     limits:
       memory: 464Mi
 coach:
+  secrets:
+    projectedSecretKeys:
+      barofit-openaillm-secrets: [OPENAI_API_KEY, OPENAI_MODEL]
   autoscaling:
     maxReplicas: 3
   config:

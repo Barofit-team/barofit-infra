@@ -40,6 +40,25 @@ def validate(documents):
             assert (
                 spec["automountServiceAccountToken"] is False
             ), "Unnecessary Kubernetes API token"
+    for service in ["report", "coach"]:
+        for name in names(service):
+            workload = next(d for d in deployments if d["metadata"]["name"] == name)
+            container = next(
+                c
+                for c in workload["spec"]["template"]["spec"]["containers"]
+                if c["name"] == service
+            )
+            assert all(
+                e.get("secretRef", {}).get("name") != "barofit-openaillm-secrets"
+                for e in container.get("envFrom", [])
+            ), "Full LLM Secret leaked into OpenAI-only service"
+            projected = {
+                e["name"]
+                for e in container.get("env", [])
+                if e.get("valueFrom", {}).get("secretKeyRef", {}).get("name")
+                == "barofit-openaillm-secrets"
+            }
+            assert projected == {"OPENAI_API_KEY", "OPENAI_MODEL"}
     secret_policy = json.loads(
         (ROOT / "infra/security/access-control/eso-secrets-policy.json").read_text()
     )
