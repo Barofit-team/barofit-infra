@@ -49,7 +49,7 @@ spec:
       {{- if $tracing.enabled }}
       initContainers:
         - name: otel-agent
-          image: {{ $tracing.agentImage | quote }}
+          image: {{ required "global.tracing.agentImage is required when tracing is enabled" $tracing.agentImage | quote }}
           command: ["/bin/sh", "-ec"]
           args: ["cp /opt/otel/opentelemetry-javaagent.jar /otel/agent.jar && chmod 0444 /otel/agent.jar"]
           resources:
@@ -97,9 +97,9 @@ spec:
             - name: OTEL_SERVICE_NAME
               value: {{ include "report.name" . | quote }}
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: "deployment.environment.name=production,k8s.namespace.name=barofit"
+              value: {{ printf "deployment.environment.name=%s,k8s.namespace.name=%s" ($tracing.environment | default .Release.Namespace) .Release.Namespace | quote }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: {{ $tracing.endpoint | quote }}
+              value: {{ required "global.tracing.endpoint is required when tracing is enabled" $tracing.endpoint | quote }}
             - name: OTEL_EXPORTER_OTLP_PROTOCOL
               value: "http/protobuf"
             - name: OTEL_EXPORTER_OTLP_TIMEOUT
