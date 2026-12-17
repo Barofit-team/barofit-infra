@@ -34,6 +34,10 @@ spec:
         traffic.sidecar.istio.io/excludeInboundPorts: {{ .Values.monitoring.port | quote }}
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- if ((.Values.global | default dict).accessControl | default dict).enabled }}
+      automountServiceAccountToken: false
+      serviceAccountName: {{ include "analytics.name" . }}
+      {{- end }}
       {{- if $availability.enabled }}
       terminationGracePeriodSeconds: 75
       {{- end }}
