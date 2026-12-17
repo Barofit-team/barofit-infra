@@ -160,6 +160,16 @@ class OperationsTests(unittest.TestCase):
             )
         )
 
+    def test_apply_protection_recheck_is_in_apply_job(self):
+        text = (ROOT / ".github/workflows/terraform-operations.yml").read_text()
+        plan, apply = text.split("\n  apply:\n", 1)
+        self.assertNotIn("name: Recheck approval protection", plan)
+        self.assertIn("name: Recheck approval protection", apply)
+        self.assertLess(
+            apply.index("name: Recheck approval protection"),
+            apply.index("uses: aws-actions/configure-aws-credentials"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

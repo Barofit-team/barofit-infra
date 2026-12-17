@@ -51,8 +51,6 @@ jobs:
           fi
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with: {terraform_version: '1.15.9', terraform_wrapper: false}
-      - name: Recheck approval protection before requesting AWS credentials
-        run: python scripts/terraform/check_environment.py
       - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
         with:
           role-to-assume: ${{ inputs.stack == 'prod' && vars.TF_PROD_PLAN_ROLE || vars.TF_VERIFICATION_PLAN_ROLE }}
@@ -90,6 +88,8 @@ jobs:
         with: {persist-credentials: false}
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with: {terraform_version: '1.15.9', terraform_wrapper: false}
+      - name: Recheck approval protection before requesting AWS credentials
+        run: python scripts/terraform/check_environment.py
       - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
         with:
           role-to-assume: ${{ vars.TF_VERIFICATION_APPLY_ROLE }}
