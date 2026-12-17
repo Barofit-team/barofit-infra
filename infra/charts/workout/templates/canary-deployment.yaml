@@ -128,7 +128,7 @@ spec:
             allowPrivilegeEscalation: false
             privileged: false
           resources:
-            {{- toYaml .Values.resources | nindent 12 }}
+            {{- toYaml (default .Values.resources .Values.canary.resources) | nindent 12 }}
       volumes:
         - name: jwt-keys
           secret:
