@@ -17,6 +17,11 @@ resource "aws_eks_addon" "core" {
   addon_name    = each.key
   addon_version = each.value
 
+  # Standard mode preserves startup compatibility; policies select application pods only.
+  configuration_values = each.key == "vpc-cni" ? jsonencode({
+    enableNetworkPolicy = "true"
+  }) : null
+
   resolve_conflicts_on_create = "NONE"
   resolve_conflicts_on_update = "PRESERVE"
 
