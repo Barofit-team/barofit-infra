@@ -3,6 +3,7 @@
 적용 범위
 - 프로덕션 7개 서비스, stable/canary 13개 Deployment에 전용 ServiceAccount 사용.
 - 기본 Kubernetes API 토큰 자동 마운트 중지. Pod Identity와 Istio의 명시적 projected token은 유지.
+- Report/Coach는 OpenAI 키·모델만 주입. ElevenLabs 키·모델·voice는 Workout에만 전달.
 - identity S3 PutObject/DeleteObject profile-images/* 범위는 이미 최소 권한이므로 유지.
 - ESO는 사용 중인 Secret 13개 이름과 AWS 생성 접미사 6자리만 허용. 값 읽기/메타데이터 조회 이외 권한 없음.
 - NetworkPolicy는 앱 이름으로 한정. admin, exporter, kube-system 등 다른 워크로드를 선택하지 않음.
