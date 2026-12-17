@@ -40,6 +40,11 @@ spec:
               app.kubernetes.io/name: {{ include "identity.name" . }}-canary
               barofit.io/track: canary
       serviceAccountName: {{ include "identity.name" . }}
+      {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: identity
           image: "{{ .Values.image.repository }}:{{ $tag }}"

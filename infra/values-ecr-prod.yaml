@@ -1,4 +1,6 @@
 global:
+  nodeSelector:
+    node-role: workload
   availability:
     enabled: true
   databaseConnectionBudget:
