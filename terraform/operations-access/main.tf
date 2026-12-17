@@ -130,8 +130,8 @@ resource "aws_iam_role_policy" "operations" {
 # Metadata refresh only. No customer S3 objects, log events or Secrets Manager values.
 data "aws_iam_policy_document" "prod_refresh" {
   statement {
-    sid       = "DescribeOnlyExistingAlertSecret"
-    actions   = ["secretsmanager:DescribeSecret"]
+    sid       = "InspectExistingAlertSecretMetadata"
+    actions   = ["secretsmanager:DescribeSecret", "secretsmanager:GetResourcePolicy"]
     resources = ["arn:aws:secretsmanager:ap-northeast-2:373514675861:secret:barofit/prod/monitoring-discord-*"]
   }
   statement {
@@ -144,7 +144,7 @@ data "aws_iam_policy_document" "prod_refresh" {
     resources = ["*"]
   }
   statement {
-    actions   = ["s3:GetBucketLocation", "s3:GetBucketVersioning", "s3:GetEncryptionConfiguration", "s3:GetBucketPublicAccessBlock", "s3:GetBucketPolicy", "s3:GetBucketTagging", "s3:GetBucketAcl", "s3:GetBucketCors", "s3:GetBucketObjectLockConfiguration"]
+    actions   = ["s3:GetBucketLocation", "s3:GetBucketWebsite", "s3:GetBucketVersioning", "s3:GetEncryptionConfiguration", "s3:GetBucketPublicAccessBlock", "s3:GetBucketPolicy", "s3:GetBucketTagging", "s3:GetBucketAcl", "s3:GetBucketCors", "s3:GetBucketObjectLockConfiguration"]
     resources = ["arn:aws:s3:::barofit-*"]
   }
 }
