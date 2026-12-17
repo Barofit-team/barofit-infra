@@ -1,0 +1,30 @@
+배포 순서
+1. scripts/tracing/build_agent.py로 공식 Agent SHA256 검증, Dockerfile.agent로 linux/amd64 빌드.
+   불변 ECR barofit-otel-agent 저장소에 등록하고 prod agentImage digest와 일치시킨다.
+2. Helm: helm upgrade --install barofit-tracing infra/tracing -n monitoring --wait --timeout 5m
+3. Tempo /ready와 Collector /-/ready 확인 후 애플리케이션 global.tracing.enabled=true를 dev→main 반영한다.
+4. Gateway·Java 서비스의 기존 sync wave를 유지하고 하나씩 Ready 확인한다.
+   canary는 현재 미계측이다. production root에서 head drop하지 않고 Collector가 오류/500ms 이상 지연/정상10%를 선택한다.
+   단일 Collector에 모든 span이 들어가는 현 구성의 정책이다. replica 확대 시 traceID 기준 분배가 먼저 필요하다.
+5. Loki derivedFields는 infra/monitoring/values.yaml로 관리한다. 기존 모니터링 릴리스 설정/Secrets를 보존해 적용한다.
+
+장애 분석
+Grafana Explore → Tempo → { status = error } 또는 { duration > 500ms } 검색.
+Gateway span의 HTTP status와 자식 서비스 span 존재 여부를 비교한다.
+Gateway 오류에 서비스 span이 없으면 연결/DNS/Ready 전파 로그와 upstream_status를 확인한다.
+서비스 span 아래 DataSource.getConnection과 JDBC 쿼리 시간을 나눈다.
+커넥션 대기는 긴데 쿼리는 짧으면 Hikari pending/active/max와 RDS 연결 예산을 비교한다.
+쿼리 자체가 길면 해당 sanitized SQL과 RDS 락/CPU/I/O 지표를 확인한다.
+Trace의 Logs 링크는 같은 trace ID의 Loki 로그를 조회한다. trace ID를 Loki label로 만들지 않는다.
+
+범위와 제한
+Python Coach·온디바이스 모델 내부 실행은 이번 Java/NGINX 계측 대상이 아니다.
+외부 요청 본문·Authorization·DB 바인드 파라미터는 수집하지 않는다. raw URL/query는 Collector에서 삭제한다.
+단일 Tempo/local PVC 5Gi·72h는 소규모 운영 관찰용이며 HA/장기 보관을 보장하지 않는다.
+샘플링은 수집된 완결 trace에 대한 best effort이며 큐 overflow·Collector 장애·긴 WS·결정 지연보다 늦은 span은 손실 가능하다.
+503/DB pool 재현은 독립 검증 서비스/DB에서만 실행한다. 과거 사건을 소급 추적한 증거로 표현하지 않는다.
+
+복구
+애플리케이션 global.tracing.enabled=false 커밋으로 Agent/NGINX 모듈 제거; 기존 JAVA_TOOL_OPTIONS와 이미지로 복귀.
+추적 비활성화와 별도로 production JVM 메모리 여유 조정도 필요하면 원래 값으로 되돌린다.
+Tempo PVC는 원본 증거 보관을 위해 자동 삭제하지 않는다. 수집 장애가 앱 요청 실패로 전파되지 않는지도 별도 검증한다.

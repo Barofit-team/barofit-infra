@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: barofit-tempo-datasource
+  labels:
+    grafana_datasource: "1"
+data:
+  barofit-tempo.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        access: proxy
+        url: http://barofit-tempo.monitoring.svc.cluster.local:3200
+        jsonData:
+          nodeGraph: {enabled: true}
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: '-1m'
+            spanEndTimeShift: '1m'
+            customQuery: true
+            query: '{namespace=~"barofit|monitoring"} |= "$${__span.traceId}"'

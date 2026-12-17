@@ -82,3 +82,6 @@ serviceCanary:
 # Enable explicitly after runtime checks; dev/default rendering stays unchanged.
 maintenance:
   enabled: false
+
+tracing:
+  image: nginx:1.30.8-otel@sha256:3e627bc140c84c4b0a03d1f3495bc372c072e3f26bde311d22a0db48d18efed6
