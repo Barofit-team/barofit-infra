@@ -170,6 +170,15 @@ class OperationsTests(unittest.TestCase):
             apply.index("uses: aws-actions/configure-aws-credentials"),
         )
 
+    def test_default_branch_scheduler_never_requests_aws_or_apply(self):
+        text = (ROOT / ".github/workflows/terraform-operations.yml").read_text()
+        controller = text.split("\n  scheduled-dispatch:\n", 1)[1]
+        self.assertNotIn("configure-aws-credentials", controller)
+        self.assertNotIn("id-token: write", controller)
+        self.assertIn("'ref':'main'", controller)
+        self.assertIn("'apply':'false'", controller)
+        self.assertIn("'drift':'true'", controller)
+
 
 if __name__ == "__main__":
     unittest.main()

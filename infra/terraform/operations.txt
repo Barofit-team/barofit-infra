@@ -20,8 +20,9 @@ Terraform 운영 자동화 범위
 3. Actions → Terraform operations → Run workflow(main) → stack verification/prod, apply false로 plan만 확인.
 4. 검증 리소스 적용: main, stack verification, apply true. plan 요약과 hash 확인 후 다른 계정 reviewer가 승인한다.
 5. drift 재현은 verification 로그 그룹의 VerificationState 태그만 외부에서 변경. 새 plan에서 update1을 확인하고 승인 후 복구한다.
-6. 일정 검사는 액션 가능한 resource_changes가 있을 때만 실패. resource_drift의 computed 값 갱신은 정보로 분리한다.
-7. plan 만료 또는 main 변경 시 이전 실행을 취소하고 새 실행에서 plan/승인을 다시 한다.
+6. stack all은 기본 브랜치의 예약 전달 경로를 수동 재현한다. 항상 main의 읽기 drift만 실행하며 apply=true는 거부한다.
+7. 일정 검사는 액션 가능한 resource_changes가 있을 때만 실패. resource_drift의 computed 값 갱신은 정보로 분리한다.
+8. plan 만료 또는 main 변경 시 이전 실행을 취소하고 새 실행에서 plan/승인을 다시 한다.
 
 제한
 기본 브랜치 dev의 cron은 AWS 자격증명 없이 main의 읽기 검사만 dispatch한다. prod 역할은 main subject 제한을 유지한다.

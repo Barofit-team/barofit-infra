@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       stack:
-        description: 'prod is read-only; verification supports approved apply'
+        description: 'prod read-only / verification approved apply / all read-only drift dispatch'
         required: true
         type: choice
-        options: [verification, prod]
+        options: [verification, prod, all]
       drift:
         description: 'Read-only check; fail only for actionable configuration changes'
         type: boolean
@@ -25,7 +25,7 @@ env:
   TF_IN_AUTOMATION: 'true'
 jobs:
   plan:
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'schedule' && inputs.stack != 'all' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     concurrency:
       group: terraform-state-${{ inputs.stack || 'verification' }}
@@ -77,6 +77,7 @@ jobs:
           if [ "$REQUEST_DRIFT" = true ]; then args+=(--fail-on-changes); fi
           python scripts/terraform/operations.py plan --stack "$STACK" "${args[@]}" --summary "$RUNNER_TEMP/public-plan/summary.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: redacted-plan-${{ github.run_id }}
           path: ${{ runner.temp }}/public-plan/summary.json
@@ -122,14 +123,16 @@ jobs:
           retention-days: 14
           if-no-files-found: error
   scheduled-dispatch:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.stack == 'all')
     runs-on: ubuntu-latest
     permissions: {contents: read, actions: write}
     steps:
       - name: Dispatch read-only drift jobs from trusted main
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUEST_APPLY: ${{ inputs.apply }}
         run: |
+          if [ "$REQUEST_APPLY" = true ]; then echo "all is read-only"; exit 1; fi
           python - <<'PYDISPATCH'
           import json, os, urllib.request
           url='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/workflows/terraform-operations.yml/dispatches'
