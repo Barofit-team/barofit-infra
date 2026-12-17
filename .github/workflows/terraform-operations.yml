@@ -1,0 +1,145 @@
+name: Terraform operations
+on:
+  pull_request:
+    paths: ['infra/terraform/environments/verification/**', 'scripts/terraform/**', '.github/workflows/terraform-operations.yml']
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: 'prod read-only / verification approved apply / all read-only drift dispatch'
+        required: true
+        type: choice
+        options: [verification, prod, all]
+      drift:
+        description: 'Read-only check; fail only for actionable configuration changes'
+        type: boolean
+        default: false
+      apply:
+        description: 'Request manual approval to apply the verification saved plan'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '10 0 * * *'
+permissions: {contents: read}
+env:
+  AWS_REGION: ap-northeast-2
+  TF_IN_AUTOMATION: 'true'
+jobs:
+  plan:
+    if: github.event_name != 'schedule' && inputs.stack != 'all' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    concurrency:
+      group: terraform-state-${{ inputs.stack || 'verification' }}
+      cancel-in-progress: false
+    permissions: {contents: read, id-token: write}
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+      key: ${{ steps.plan.outputs.key }}
+      version: ${{ steps.plan.outputs.version }}
+      sha256: ${{ steps.plan.outputs.sha256 }}
+      source: ${{ steps.plan.outputs.source }}
+      created: ${{ steps.plan.outputs.created }}
+      lock_sha256: ${{ steps.plan.outputs.lock_sha256 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Validate event scope
+        env:
+          STACK: ${{ inputs.stack || 'verification' }}
+          REQUEST_APPLY: ${{ inputs.apply }}
+          REQUEST_DRIFT: ${{ inputs.drift }}
+        run: |
+          test "$STACK" = verification -o "$GITHUB_REF" = refs/heads/main
+          if [ "$REQUEST_APPLY" = true ] && [ "$REQUEST_DRIFT" = true ]; then exit 1; fi
+          if [ "$REQUEST_APPLY" = true ]; then python scripts/terraform/check_environment.py; fi
+          if [ "$STACK" = prod ] && [ "$REQUEST_APPLY" = true ]; then
+            echo 'Production apply is deliberately not enabled.'
+            exit 1
+          fi
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with: {terraform_version: '1.15.9', terraform_wrapper: false}
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: ${{ inputs.stack == 'prod' && vars.TF_PROD_PLAN_ROLE || vars.TF_VERIFICATION_PLAN_ROLE }}
+          aws-region: ap-northeast-2
+          allowed-account-ids: '373514675861'
+          role-duration-seconds: 900
+          role-session-name: tf-plan-${{ github.run_id }}
+      - name: Produce redacted plan and private versioned plan
+        id: plan
+        env:
+          STACK: ${{ inputs.stack || 'verification' }}
+          TF_PROD_INPUTS_VERSION: ${{ vars.TF_PROD_INPUTS_VERSION }}
+          REQUEST_DRIFT: ${{ inputs.drift }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/public-plan"
+          args=()
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$STACK" = verification ] && [ "$REQUEST_DRIFT" != true ]; then args+=(--publish); fi
+          if [ "$REQUEST_DRIFT" = true ]; then args+=(--fail-on-changes); fi
+          python scripts/terraform/operations.py plan --stack "$STACK" "${args[@]}" --summary "$RUNNER_TEMP/public-plan/summary.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: redacted-plan-${{ github.run_id }}
+          path: ${{ runner.temp }}/public-plan/summary.json
+          retention-days: 14
+          if-no-files-found: error
+  apply:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stack == 'verification' && inputs.apply && needs.plan.outputs.has_changes == 'true'
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: terraform-verification
+    concurrency:
+      group: terraform-state-verification
+      cancel-in-progress: false
+    permissions: {contents: read, id-token: write}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with: {terraform_version: '1.15.9', terraform_wrapper: false}
+      - name: Recheck approval protection before requesting AWS credentials
+        run: python scripts/terraform/check_environment.py
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: ${{ vars.TF_VERIFICATION_APPLY_ROLE }}
+          aws-region: ap-northeast-2
+          allowed-account-ids: '373514675861'
+          role-duration-seconds: 900
+          role-session-name: tf-apply-${{ github.run_id }}
+      - name: Apply the exact approved immutable plan
+        env:
+          PLAN_KEY: ${{ needs.plan.outputs.key }}
+          PLAN_VERSION: ${{ needs.plan.outputs.version }}
+          PLAN_SHA256: ${{ needs.plan.outputs.sha256 }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source }}
+          CREATED: ${{ needs.plan.outputs.created }}
+          LOCK_SHA256: ${{ needs.plan.outputs.lock_sha256 }}
+        run: |
+          python scripts/terraform/operations.py apply --key "$PLAN_KEY" --version "$PLAN_VERSION" --sha256 "$PLAN_SHA256" --source "$SOURCE_SHA" --created "$CREATED" --lock-sha256 "$LOCK_SHA256" --summary "$RUNNER_TEMP/post-apply-summary.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: redacted-post-apply-${{ github.run_id }}
+          path: ${{ runner.temp }}/post-apply-summary.json
+          retention-days: 14
+          if-no-files-found: error
+  scheduled-dispatch:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.stack == 'all')
+    runs-on: ubuntu-latest
+    permissions: {contents: read, actions: write}
+    steps:
+      - name: Dispatch read-only drift jobs from trusted main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_APPLY: ${{ inputs.apply }}
+        run: |
+          if [ "$REQUEST_APPLY" = true ]; then echo "all is read-only"; exit 1; fi
+          python - <<'PYDISPATCH'
+          import json, os, urllib.request
+          url='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/workflows/terraform-operations.yml/dispatches'
+          for stack in ['verification','prod']:
+              data={'ref':'main','inputs':{'stack':stack,'apply':'false','drift':'true'}}
+              request=urllib.request.Request(url,data=json.dumps(data).encode(),method='POST',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','Content-Type':'application/json'})
+              with urllib.request.urlopen(request,timeout=30) as response:
+                  assert response.status==204
+              print('Dispatched read-only main drift check:',stack)
+          PYDISPATCH
