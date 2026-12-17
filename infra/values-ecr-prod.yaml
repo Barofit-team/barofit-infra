@@ -26,6 +26,13 @@ identity:
     enabled: true
     replicaCount: 1
     imageTag: "94417e7"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 335Mi
+      limits:
+        cpu: "1"
+        memory: 544Mi
   # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
   resources:
     requests:
@@ -43,6 +50,13 @@ routine:
     enabled: true
     replicaCount: 1
     imageTag: "ae207eb"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 369Mi
+      limits:
+        cpu: "1"
+        memory: 544Mi
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
     tag: "e94da31"
@@ -68,10 +82,17 @@ workout:
     replicaCount: 1
     # The previous canary image was removed from ECR; use the verified stable baseline.
     imageTag: "ab3e877"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 384Mi
+      limits:
+        cpu: "1"
+        memory: 640Mi
   # Active production overrides: Argo CD renders this file.
   resources:
     requests:
-      cpu: 500m
+      cpu: 250m
       memory: 384Mi
     limits:
       cpu: "2"
@@ -96,6 +117,13 @@ analytics:
     enabled: true
     replicaCount: 1
     imageTag: "b143117"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 309Mi
+      limits:
+        cpu: "1"
+        memory: 480Mi
   # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
   resources:
     requests:
@@ -119,9 +147,17 @@ report:
     enabled: true
     replicaCount: 1
     imageTag: "e2e93d9"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 328Mi
+      limits:
+        cpu: "1"
+        memory: 464Mi
   # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
   resources:
     requests:
+      cpu: 150m
       memory: 328Mi
     limits:
       memory: 464Mi
@@ -137,6 +173,13 @@ coach:
     enabled: true
     replicaCount: 1
     imageTag: "59a0184"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
 postgres:
   enabled: false
 gateway:
