@@ -1,6 +1,8 @@
 # Kyverno v1.20.0 / chart3.10.0. Only app namespaces are selected by our policies.
 admissionController:
   replicas: 3
+  nodeSelector:
+    node-role: system
   container:
     resources:
       requests:
@@ -12,6 +14,8 @@ admissionController:
 reportsController:
   enabled: true
   replicas: 1
+  nodeSelector:
+    node-role: system
   resources:
     requests:
       cpu: 100m

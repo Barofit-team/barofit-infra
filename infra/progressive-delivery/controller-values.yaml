@@ -4,6 +4,8 @@ installCRDs: true
 keepCRDs: true
 controller:
   replicas: 2
+  nodeSelector:
+    node-role: system
   image:
     tag: v1.11.0
   extraArgs:
