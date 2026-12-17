@@ -168,7 +168,7 @@ coach:
     DB_POOL_MAX_SIZE: "2"
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-coach
-    tag: "59a0184"
+    tag: "c08d4ec"
   canary:
     enabled: true
     replicaCount: 1
