@@ -40,6 +40,11 @@ spec:
           labelSelector:
             matchLabels:
               {{- include "routine.selectorLabels" . | nindent 14 }}
+      {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: routine
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag | default "latest" }}"

@@ -42,6 +42,11 @@ spec:
                 matchLabels:
                   {{- include "gateway.selectorLabels" . | nindent 18 }}
       {{- end }}
+      {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: gateway
           {{- with .Values.image.digest }}

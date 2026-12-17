@@ -30,6 +30,11 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      {{- $nodeSelector := .Values.nodeSelector | default (dig "nodeSelector" dict (default dict .Values.global)) }}
+      {{- with $nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: routine
           image: "{{ .Values.image.repository }}:{{ $tag }}"
