@@ -1,0 +1,1 @@
+<configuration><appender name="stdout" class="ch.qos.logback.core.ConsoleAppender"><encoder><pattern>%date %-5level trace_id=%X{trace_id} span_id=%X{span_id} %logger - %msg%n</pattern></encoder></appender><root level="INFO"><appender-ref ref="stdout"/></root></configuration>

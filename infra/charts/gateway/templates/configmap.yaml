@@ -71,11 +71,30 @@ data:
     {{- end }}
     {{- end }}
 
+    {{- if ((.Values.global | default dict).tracing | default dict).enabled }}
+    otel_exporter {
+        endpoint barofit-collector.monitoring.svc.cluster.local:4317;
+        interval 1s;
+        batch_size 256;
+        batch_count 4;
+    }
+    otel_service_name gateway;
+    otel_resource_attr k8s.namespace.name {{ .Release.Namespace }};
+    log_format traced escape=json '{"trace_id":"$otel_trace_id","span_id":"$otel_span_id","service_name":"gateway","method":"$request_method","status":$status,"upstream_status":"$upstream_status","request_time":$request_time,"upstream_response_time":"$upstream_response_time"}';
+    {{- end }}
+
     server {
         listen 8080;
         # Target keep-alive must outlast the production ALB idle timeout (180s).
         keepalive_timeout {{ .Values.nginx.keepaliveTimeoutSeconds | default 190 }}s;
         server_name _;
+        {{- if ((.Values.global | default dict).tracing | default dict).enabled }}
+        access_log /dev/stdout traced;
+        otel_trace on;
+        otel_trace_context propagate;
+        otel_span_name "gateway $request_method";
+        add_header X-Trace-Id $otel_trace_id always;
+        {{- end }}
         # Docker 전용 127.0.0.11 대신 CoreDNS(kube-dns)를 쓴다. 나머지 라우팅 로직은
         # deploy/nginx.conf와 동일(변수 기반 proxy_pass라 resolver 지시어는 유지해야 함).
         # 주의: nginx의 resolver 지시어는 Pod의 /etc/resolv.conf search 도메인을 타지 않고
@@ -99,7 +118,7 @@ data:
             default_type application/problem+json;
             return 413 '{"type":"about:blank","title":"Content Too Large","status":413,"detail":"프로필 사진은 5MB 이하만 올릴 수 있습니다.","code":"PROFILE_IMAGE_TOO_LARGE"}';
         }
-        location = /health { default_type application/json; return 200 '{"status":"UP"}'; }
+        location = /health { {{ if ((.Values.global | default dict).tracing | default dict).enabled }}otel_trace off; {{ end }}default_type application/json; return 200 '{"status":"UP"}'; }
         location = /actuator/health { proxy_pass $routine{{ .Values.upstreamHealthPath }}; }
         location = /identity/v3/api-docs { proxy_pass $identity/v3/api-docs; }
         location = /identity/actuator/health { proxy_pass $identity{{ .Values.upstreamHealthPath }}; }
@@ -199,11 +218,30 @@ data:
     {{- end }}
     {{- end }}
 
+    {{- if ((.Values.global | default dict).tracing | default dict).enabled }}
+    otel_exporter {
+        endpoint barofit-collector.monitoring.svc.cluster.local:4317;
+        interval 1s;
+        batch_size 256;
+        batch_count 4;
+    }
+    otel_service_name gateway;
+    otel_resource_attr k8s.namespace.name {{ .Release.Namespace }};
+    log_format traced escape=json '{"trace_id":"$otel_trace_id","span_id":"$otel_span_id","service_name":"gateway","method":"$request_method","status":$status,"upstream_status":"$upstream_status","request_time":$request_time,"upstream_response_time":"$upstream_response_time"}';
+    {{- end }}
+
     server {
         listen 8080;
         # Target keep-alive must outlast the production ALB idle timeout (180s).
         keepalive_timeout {{ .Values.nginx.keepaliveTimeoutSeconds | default 190 }}s;
         server_name _;
+        {{- if ((.Values.global | default dict).tracing | default dict).enabled }}
+        access_log /dev/stdout traced;
+        otel_trace on;
+        otel_trace_context propagate;
+        otel_span_name "gateway $request_method";
+        add_header X-Trace-Id $otel_trace_id always;
+        {{- end }}
         # Docker 전용 127.0.0.11 대신 CoreDNS(kube-dns)를 쓴다. 나머지 라우팅 로직은
         # deploy/nginx.conf와 동일(변수 기반 proxy_pass라 resolver 지시어는 유지해야 함).
         # 주의: nginx의 resolver 지시어는 Pod의 /etc/resolv.conf search 도메인을 타지 않고
@@ -227,7 +265,7 @@ data:
             default_type application/problem+json;
             return 413 '{"type":"about:blank","title":"Content Too Large","status":413,"detail":"프로필 사진은 5MB 이하만 올릴 수 있습니다.","code":"PROFILE_IMAGE_TOO_LARGE"}';
         }
-        location = /health { default_type application/json; return 200 '{"status":"UP"}'; }
+        location = /health { {{ if ((.Values.global | default dict).tracing | default dict).enabled }}otel_trace off; {{ end }}default_type application/json; return 200 '{"status":"UP"}'; }
         location = /actuator/health { proxy_pass $routine{{ .Values.upstreamHealthPath }}; }
         location = /identity/v3/api-docs { proxy_pass $identity/v3/api-docs; }
         location = /identity/actuator/health { proxy_pass $identity{{ .Values.upstreamHealthPath }}; }

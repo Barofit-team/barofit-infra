@@ -1,4 +1,8 @@
 global:
+  tracing:
+    enabled: true
+    endpoint: http://barofit-collector.monitoring.svc.cluster.local:4318
+    agentImage: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-otel-agent:2.34.0-da44154@sha256:af8b722f05864c8744a75b37c1e82435fba46df0ed1a968e42cfbd79db455ec3
   nodeSelector:
     node-role: workload
   availability:
@@ -21,6 +25,12 @@ identity:
     enabled: true
     replicaCount: 1
     imageTag: "94417e7"
+  # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
+  resources:
+    requests:
+      memory: 335Mi
+    limits:
+      memory: 544Mi
 routine:
   autoscaling:
     maxReplicas: 3
@@ -35,6 +45,12 @@ routine:
   image:
     repository: 373514675861.dkr.ecr.ap-northeast-2.amazonaws.com/barofit-routine
     tag: "e94da31"
+  # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
+  resources:
+    requests:
+      memory: 369Mi
+    limits:
+      memory: 544Mi
 workout:
   maintenance:
     enabled: true
@@ -55,10 +71,10 @@ workout:
   resources:
     requests:
       cpu: 500m
-      memory: 320Mi
+      memory: 384Mi
     limits:
       cpu: "2"
-      memory: 512Mi
+      memory: 640Mi
   config:
     SERVER_SHUTDOWN: graceful
     SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 30s
@@ -79,6 +95,12 @@ analytics:
     enabled: true
     replicaCount: 1
     imageTag: "b143117"
+  # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
+  resources:
+    requests:
+      memory: 309Mi
+    limits:
+      memory: 480Mi
 report:
   autoscaling:
     behavior:
@@ -96,6 +118,12 @@ report:
     enabled: true
     replicaCount: 1
     imageTag: "e2e93d9"
+  # Reserve agent heap/metaspace overhead; database pool limits stay unchanged.
+  resources:
+    requests:
+      memory: 328Mi
+    limits:
+      memory: 464Mi
 coach:
   autoscaling:
     maxReplicas: 3
@@ -123,6 +151,9 @@ gateway:
   resources:
     requests:
       cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
   nginx:
     resolverIp: 172.20.0.10
   serviceCanary:

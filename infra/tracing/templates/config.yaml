@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: barofit-tracing
+  namespace: {{ .Release.Namespace }}
+data:
+  tempo.yaml: |
+    stream_over_http_enabled: true
+    server:
+      http_listen_port: 3200
+    distributor:
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: 0.0.0.0:4317
+    backend_scheduler:
+      provider:
+        compaction:
+          compaction:
+            block_retention: {{ .Values.tempo.retention }}
+    backend_worker:
+      compaction:
+        block_retention: {{ .Values.tempo.retention }}
+    storage:
+      trace:
+        backend: local
+        wal:
+          path: /var/tempo/wal
+        local:
+          path: /var/tempo/blocks
+    usage_report:
+      reporting_enabled: false
+  config.alloy: |
+    otelcol.receiver.otlp "apps" {
+      grpc { endpoint = "0.0.0.0:4317" }
+      http { endpoint = "0.0.0.0:4318" }
+      output { traces = [otelcol.processor.memory_limiter.bounded.input] }
+    }
+    otelcol.processor.memory_limiter "bounded" {
+      check_interval = "1s"
+      limit = "256MiB"
+      spike_limit = "64MiB"
+      output { traces = [otelcol.processor.transform.privacy.input] }
+    }
+    otelcol.processor.transform "privacy" {
+      error_mode = "ignore"
+      trace_statements {
+        context = "span"
+        statements = [
+          `delete_key(attributes, "url.full")`,
+          `delete_key(attributes, "url.query")`,
+          `delete_key(attributes, "http.url")`,
+          `delete_key(attributes, "http.target")`,
+          `delete_key(attributes, "db.connection_string")`,
+          `delete_key(attributes, "db.user")`,
+          `delete_key(attributes, "enduser.id")`,
+          `delete_key(attributes, "client.address")`,
+          `delete_key(attributes, "net.sock.peer.addr")`,
+        ]
+      }
+      output { traces = [otelcol.processor.tail_sampling.useful.input] }
+    }
+    otelcol.processor.tail_sampling "useful" {
+      decision_wait = "10s"
+      num_traces = 5000
+      expected_new_traces_per_sec = 100
+      policy {
+        name = "errors"
+        type = "status_code"
+        status_code { status_codes = ["ERROR"] }
+      }
+      policy {
+        name = "slow"
+        type = "latency"
+        latency { threshold_ms = {{ .Values.collector.slowThresholdMs }} }
+      }
+      policy {
+        name = "normal-sample"
+        type = "probabilistic"
+        probabilistic { sampling_percentage = {{ .Values.collector.normalSamplingPercentage }} }
+      }
+      output { traces = [otelcol.processor.batch.tempo.input] }
+    }
+    otelcol.processor.batch "tempo" {
+      timeout = "1s"
+      send_batch_size = 256
+      send_batch_max_size = 512
+      output { traces = [otelcol.exporter.otlp.tempo.input] }
+    }
+    otelcol.exporter.otlp "tempo" {
+      client {
+        endpoint = "barofit-tempo:4317"
+        tls { insecure = true }
+      }
+    }
