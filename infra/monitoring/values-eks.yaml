@@ -42,7 +42,9 @@ kube-prometheus-stack:
       enabled: true
       ingressClassName: alb
       annotations:
-        alb.ingress.kubernetes.io/load-balancer-name: barofit-monitoring
+        alb.ingress.kubernetes.io/group.name: barofit-shared
+        alb.ingress.kubernetes.io/group.order: "20"
+        alb.ingress.kubernetes.io/load-balancer-name: barofit-shared
         alb.ingress.kubernetes.io/scheme: internet-facing
         alb.ingress.kubernetes.io/target-type: ip
         alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
