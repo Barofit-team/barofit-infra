@@ -17,14 +17,26 @@ def utc_now():
 
 def assert_disposable(manifest, identifier, tags):
     """Require both the exact run identifier and AWS-side ownership, not just a prefix."""
-    assert TARGET_PATTERN.fullmatch(identifier), "Not a rehearsal identifier"
-    assert identifier == manifest["target"], "Run identifier mismatch"
-    assert identifier != manifest["source"], "Never delete the source database"
+    checks = [
+        (bool(TARGET_PATTERN.fullmatch(identifier)), "Not a rehearsal identifier"),
+        (identifier == manifest["target"], "Run identifier mismatch"),
+        (identifier != manifest["source"], "Never delete the source database"),
+    ]
     values = {tag["Key"]: tag["Value"] for tag in tags}
-    assert values.get("ManagedBy") == OWNER, "Rehearsal ownership missing"
-    assert values.get("Environment") == "verification", "Not a verification resource"
-    assert values.get("RecoveryRun") == manifest["run"], "Different rehearsal run"
-    assert values.get("SourceDB") == manifest["source"], "Source tag mismatch"
+    checks.extend(
+        [
+            (values.get("ManagedBy") == OWNER, "Rehearsal ownership missing"),
+            (
+                values.get("Environment") == "verification",
+                "Not a verification resource",
+            ),
+            (values.get("RecoveryRun") == manifest["run"], "Different rehearsal run"),
+            (values.get("SourceDB") == manifest["source"], "Source tag mismatch"),
+        ]
+    )
+    for allowed, message in checks:
+        if not allowed:
+            raise ValueError(message)
 
 
 def backup_window_in_business_hours(window):
