@@ -47,7 +47,8 @@ class Rehearsal:
         self.command = ["aws", "--profile", profile, "--region", region]
 
     def aws(self, *arguments):
-        return json.loads(subprocess.check_output(self.command + list(arguments)))
+        output = subprocess.check_output(self.command + list(arguments))
+        return json.loads(output) if output.strip() else {}
 
     def save(self, name, value):
         (self.workdir / name).write_text(json.dumps(value, indent=2))
@@ -105,6 +106,8 @@ class Rehearsal:
             "restorePoint": db["LatestRestorableTime"],
             "requestedAt": now.isoformat(),
             "sourceEndpointUnchanged": db["Endpoint"]["Address"],
+            "sourceMasterUsername": db["MasterUsername"],
+            "sourceDbName": db.get("DBName", "barofit"),
         }
         self.save("run.json", manifest)
         self.aws(
@@ -193,6 +196,25 @@ class Rehearsal:
         self.save("cleanup-request.json", result)
         return result
 
+    def delete_security_group(self):
+        manifest = json.loads((self.workdir / "run.json").read_text())
+        databases = self.aws("rds", "describe-db-instances")["DBInstances"]
+        assert all(
+            db["DBInstanceIdentifier"] != manifest["target"] for db in databases
+        ), "Delete the restored DB first"
+        group = self.aws(
+            "ec2", "describe-security-groups", "--group-ids", manifest["securityGroup"]
+        )["SecurityGroups"][0]
+        assert_disposable(manifest, group["GroupName"], group.get("Tags", []))
+        self.aws("ec2", "delete-security-group", "--group-id", group["GroupId"])
+        result = {
+            "at": utc_now(),
+            "deletedSecurityGroup": group["GroupId"],
+            "sourceSecurityGroupUnchanged": True,
+        }
+        self.save("security-group-cleanup.json", result)
+        return result
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -200,7 +222,8 @@ def main():
     parser.add_argument("--profile", default="barofit")
     parser.add_argument("--region", default="ap-northeast-2")
     parser.add_argument(
-        "action", choices=["inventory", "restore", "status", "delete-restored"]
+        "action",
+        choices=["inventory", "restore", "status", "delete-restored", "delete-group"],
     )
     parser.add_argument("--source", default="barofit-prod-postgres")
     args = parser.parse_args()
@@ -216,8 +239,10 @@ def main():
         result = rehearsal.restore(args.source)
     elif args.action == "status":
         result = rehearsal.status()
-    else:
+    elif args.action == "delete-restored":
         result = rehearsal.delete_restored_database()
+    else:
+        result = rehearsal.delete_security_group()
     print(json.dumps(result, indent=2))
 
 

@@ -73,3 +73,19 @@ SQL 및 앱 완료 기준
 https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html
 https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_RestoreDBInstanceToPointInTime.html
 https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html
+
+반복 실행 가능한 검증 도구 (kubectl/AWS profile barofit 사용)
+아래 각 검증 명령은 --workdir /tmp/barofit-recovery-RUN --kubeconfig /path/to/kubeconfig를 받는다.
+1. verification/public_catalog_baseline.py --workdir ... : 공개 catalog 개수/해시 기준 저장.
+2. verification/deploy_probe.py --workdir ... --kubeconfig ... : 검증 namespace/새 자격증명/SQL Pod.
+3. verification/watch_restore.py --workdir ... --kubeconfig ... : available 관측 시각.
+4. verification/prepare_restored_connection.py --workdir ... --kubeconfig ... : 소유 태그 검증 후 사본 비밀번호 및 /32 연결 준비.
+5. verification/verify_sql.py --workdir ... --kubeconfig ... : read-only 집계/FK/Flyway 및 사본의 읽기 역할.
+6. verification/deploy_restored_app.py --workdir ... --kubeconfig ... : 운영 실행 이미지 digest로 검증 앱 생성.
+7. verification/admit_app.py --workdir ... --kubeconfig ... : 소유 태그 확인 후 정확한 검증 앱 Pod /32만 SG 허용.
+8. verification/verify_app.py --workdir ... --kubeconfig ... : health와 공개 응답 개수/해시 확인.
+9. 검증 namespace 삭제 후 rds_rehearsal.py delete-restored, DB 삭제 확인 후 delete-group.
+- 새 실행은 새 workdir를 쓰며 같은 검증 namespace가 다른 RecoveryRun에 속하면 생성을 중단한다.
+- 운영 이미지의 entrypoint는 /app/secrets 쓰기를 전제한다. 검증 환경은 공개 JWKS를 이미 마운트하므로
+  동일 이미지의 JarLauncher를 UID/GID1001로 직접 실행해 read-only filesystem을 유지한다.
+  운영 이미지/배포의 entrypoint를 바꾸는 작업이 아니다.
