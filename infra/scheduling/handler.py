@@ -5,14 +5,18 @@ from zoneinfo import ZoneInfo
 import boto3
 
 
-def _wait(fn, ok, bad, timeout, lbl):
+def _wait(fn, ok, timeout, lbl):
     end, st = time.monotonic() + timeout, None
     while time.monotonic() < end:
         st = fn()
         if st == ok: return st
-        if st in bad: raise RuntimeError(f'{lbl} {st}')
         time.sleep(10)
     raise RuntimeError(f'{lbl} timeout ({st})')
+
+
+def _ec2_ids(ec2, flt):
+    return [i['InstanceId'] for pg in ec2.get_paginator('describe_instances').paginate(Filters=flt)
+            for r in pg.get('Reservations', []) for i in r.get('Instances', [])]
 
 
 def _nodegroup(eks, act):
@@ -30,14 +34,21 @@ def _nodegroup(eks, act):
     return {'result': 'requested', 'desired': ds, 'updateId': u['update']['id']}
 
 
+def _mng_ec2_count(ec2):
+    e = os.environ
+    return len(_ec2_ids(ec2, [
+        {'Name': 'tag:eks:cluster-name', 'Values': [e['CLUSTER_NAME']]},
+        {'Name': 'tag:eks:nodegroup-name', 'Values': [e['NODEGROUP_NAME']]},
+        {'Name': 'instance-state-name', 'Values': ['pending', 'running', 'stopping']},
+    ]))
+
+
 def _karpenter(ec2, act):
-    flt = [
+    ids = _ec2_ids(ec2, [
         {'Name': 'tag:eks:eks-cluster-name', 'Values': [os.environ['CLUSTER_NAME']]},
         {'Name': 'tag-key', 'Values': ['karpenter.sh/nodepool']},
         {'Name': 'instance-state-name', 'Values': ['pending', 'running', 'stopping', 'stopped']},
-    ]
-    ids = [i['InstanceId'] for pg in ec2.get_paginator('describe_instances').paginate(Filters=flt)
-           for r in pg.get('Reservations', []) for i in r.get('Instances', [])]
+    ])
     if act == 'status': return {'count': len(ids), 'instanceIds': ids}
     if not ids: return {'result': 'unchanged', 'terminated': []}
     ec2.terminate_instances(InstanceIds=ids)
@@ -63,18 +74,15 @@ def handler(event, context):
         res = {'action': act, 'result': 'skipped_outside_action_window', 'time': now.isoformat()}
         print(json.dumps(res))
         return res
-    e = os.environ
     eks, rds, ec2 = boto3.client('eks'), boto3.client('rds'), boto3.client('ec2')
     res = {'action': act, 'time': now.isoformat()}
     if act == 'start':
         res['rds'] = _database(rds, act)
-        _wait(lambda: _database(rds, 'status')['status'], 'available', (), 240, 'DB')
+        _wait(lambda: _database(rds, 'status')['status'], 'available', 240, 'DB')
         res['eks'] = _nodegroup(eks, act)
     else:
         res['eks'] = _nodegroup(eks, act)
-        if act == 'stop' and res['eks'].get('updateId'):
-            u = res['eks']['updateId']
-            _wait(lambda: eks.describe_update(name=e['CLUSTER_NAME'], nodegroupName=e['NODEGROUP_NAME'], updateId=u)['update']['status'], 'Successful', ('Failed', 'Cancelled'), 180, 'MNG')
+        if act == 'stop': _wait(lambda: _mng_ec2_count(ec2), 0, 240, 'MNG')
         res['karpenter'] = _karpenter(ec2, act)
         res['rds'] = _database(rds, act)
     print(json.dumps(res))
