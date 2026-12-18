@@ -32,21 +32,21 @@ class RehearsalSafetyTests(unittest.TestCase):
         MODULE.assert_disposable(self.manifest, self.manifest["target"], self.tags)
 
     def test_production_identifier_rejected(self):
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(ValueError):
             MODULE.assert_disposable(self.manifest, self.manifest["source"], self.tags)
 
     def test_prefix_alone_is_insufficient(self):
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(ValueError):
             MODULE.assert_disposable(self.manifest, self.manifest["target"], [])
 
     def test_production_tag_rejected(self):
         tags = copy.deepcopy(self.tags)
         next(tag for tag in tags if tag["Key"] == "Environment")["Value"] = "prod"
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(ValueError):
             MODULE.assert_disposable(self.manifest, self.manifest["target"], tags)
 
     def test_other_rehearsal_run_rejected(self):
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(ValueError):
             MODULE.assert_disposable(
                 self.manifest, "barofit-recovery-20261218002006", self.tags
             )
