@@ -4,7 +4,9 @@ metadata:
   name: barofit-api
   namespace: barofit
   annotations:
-    alb.ingress.kubernetes.io/load-balancer-name: barofit-api
+    alb.ingress.kubernetes.io/group.name: barofit-shared
+    alb.ingress.kubernetes.io/group.order: "10"
+    alb.ingress.kubernetes.io/load-balancer-name: barofit-shared
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
@@ -27,3 +29,13 @@ spec:
                 name: gateway
                 port:
                   number: 8080
+    - host: admin.barofit.cloud
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: barofit-admin
+                port:
+                  number: 3100
