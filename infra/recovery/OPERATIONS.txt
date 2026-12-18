@@ -1,0 +1,75 @@
+RDS 백업·복구 리허설
+
+목적과 범위
+- RDS 자동 백업/PITR을 별도 비공개 인스턴스로 복구하고 SQL 데이터 구조·무결성 및 실제 앱 연결을 검증한다.
+- 원본 DB endpoint/데이터/비밀번호를 변경하지 않는다. 복구 사본에만 새 검증용 비밀번호와 읽기 전용 역할을 만든다.
+- 운영 자동 백업 시간·삭제 보호 설정은 별도의 PR 검토 후 제한적으로 변경한다.
+- 실제 트래픽 전환·전체 사용자 행 동등성·AZ/리전 재해 전환 검증으로 확대 해석하지 않는다.
+
+백업 설정
+- 자동 백업 보관은 현재 1일을 유지한다. 0일 비활성화를 CI/변수 검증으로 금지한다.
+- 기존 UTC14:56~15:26(서울23:56~00:26)은 08:30~19:00 RDS 가동 시간 밖이었다.
+- UTC00:30~01:00(서울09:30~10:00)으로 가동 시간 안에 배치한다.
+- 자동 백업 창 밖이라도 기동 후 백업이 생성될 수 있으므로 '백업이 전혀 없었다'고 기술하지 않는다.
+- 운영 삭제 보호를 켜고 Terraform 삭제 시 최종 스냅샷을 생략하지 않도록 기본값을 정한다.
+- 보관 일수 확대·교차 계정/리전 복제·불변 백업은 별도 비용·정책 합의가 필요하다.
+
+사전 확인
+1. aws rds describe-db-instances: source available, encrypted=true, publiclyAccessible=false, pendingModifiedValues 확인.
+2. describe-db-instance-automated-backups의 RestoreWindow, LatestRestorableTime과 실제 snapshot 시간을 저장.
+3. GET /api/v1/routine-templates와 /api/v1/exercises의 정상 응답 개수·정규화 SHA256만 보존.
+4. 운영 데이터의 사용자 행/DB 비밀번호/토큰은 산출물에 포함하지 않는다.
+
+복구 실행
+python scripts/recovery/rds_rehearsal.py --workdir /tmp/barofit-recovery-RUN inventory
+python scripts/recovery/rds_rehearsal.py --workdir /tmp/barofit-recovery-RUN restore
+python scripts/recovery/rds_rehearsal.py --workdir /tmp/barofit-recovery-RUN status
+- restore는 workdir의 run.json이 이미 있으면 새 리소스를 만들지 않는다.
+- Source의 LatestRestorableTime을 명시적인 RestoreTime으로 고정하고 요청 시각을 기록한다.
+- 새 ID barofit-recovery-YYYYMMDDhhmmss, 환경 verification, RecoveryRun/SourceDB/ManagedBy 태그를 붙인다.
+- Source와 같은 작은 인스턴스·DB subnet·parameter group, 별도 SG, publiclyAccessible=false, 암호화 유지.
+- 최초 SG ingress/egress는 비어 있으며 검증 Pod IP/32의 TCP5432만 나중에 허용한다.
+- restore 도중 실패해도 run.json을 보존해 생성된 SG와 DB를 추적한다.
+
+검증 환경
+- 별도 barofit-recovery-verification namespace, API 토큰 자동 마운트 중지, 자원 제한, Istio 주입 비활성화.
+- SQL 클라이언트는 digest 고정된 공식 PostgreSQL 이미지 사용.
+- 새 검증 비밀번호는 파일 권한0600 및 검증 namespace Secret으로만 전달한다. 출력·커밋·증빙 복사 금지.
+- 복구 DB에만 새 master 비밀번호를 설정한다. 운영 계정의 기존 비밀번호는 조회하지 않는다.
+- DB/앱 검증 Pod IP만 복구 SG에 허용하고, namespace default-deny + DNS + 복구 DB 주소/32 + 검증 앱 TCP8080만 허용.
+- RDS CA로 TLS verify-full 사용. 복구 데이터는 외부로 덤프하지 않는다.
+
+SQL 및 앱 완료 기준
+- DB TLS 연결 성공. 비시스템 스키마·테이블 및 FK 상태, Flyway 성공 기록을 개수로 저장.
+- 복구 DB에 읽기 전용 routine 검증 역할 생성, routine schema SELECT만 허용.
+- 운영과 동일한 Routine 이미지로 별도 앱 실행. Flyway/SQL 초기화 비활성화, 데이터소스 읽기 전용 설정.
+- 운영 JWT 공개키만 사용하고 private key는 복사하지 않는다.
+- 앱 /actuator/health에서 datasource UP 확인.
+- 공개 루틴/운동 조회의 개수·정규화 SHA256을 source 공개 API 결과와 비교한다.
+- 원본 catalog가 복구 시점 이후 변경됐으면 해시 차이를 복구 실패로 단정하지 말고 변경 시점을 분석한다.
+
+시간 측정
+- 요청 시각부터 RDS 최초 available 관측 시각까지: RDS 복구 소요 시간.
+- 요청 시각부터 TLS SQL 검증 및 앱/카탈로그 검증 완료까지: 격리 리허설 완료 시간.
+- 요청 시각 - 선택 RestoreTime: 당시 복구 가능 데이터 지연. 실제 데이터 손실량과 구분한다.
+- 30초 상태 관측 간격을 명시하며 DNS 전환·실사용자 재접속·원본 장애 탐지 시간은 포함하지 않는다.
+
+정리
+1. 검증 namespace/Pod/Secret 삭제 후 삭제 여부 확인.
+2. python scripts/recovery/rds_rehearsal.py --workdir /tmp/barofit-recovery-RUN delete-restored
+3. 복구 DB NotFound 확인 후 전용 SG 삭제. 다른 DB/운영 SG/원본 자동 백업은 삭제하지 않는다.
+4. 임시 포트포워드 종료. 임시 자격증명 파일 삭제. 정리 시각·비밀 없는 증빙만 보존.
+- 삭제 명령은 정확한 target ID 및 AWS-side Environment/ManagedBy/RecoveryRun/SourceDB 태그가 모두 맞아야 실행된다.
+- prefix만 같은 리소스, 원본 DB, 삭제 보호가 켜진 리소스는 자동 삭제하지 않는다.
+- 자동 종료 예약이 없으므로 실패/중단 시에도 workdir/run.json 기준으로 임시 RDS와 SG 정리를 반드시 마친다.
+
+실패 시 대응
+- 복구 creating 지연: RDS Events·quota·subnet IP·KMS 권한 확인. 원본 DB 재시작하지 않음.
+- 연결 실패: SG가 현재 검증 Pod IP인지 확인하고 DNS/NetworkPolicy/TLS CA를 점검. 0.0.0.0/0을 열지 않음.
+- 앱 시작 실패: 복구 schema/search_path, SELECT 권한, Flyway 비활성화 여부 확인. 운영 비밀번호로 우회하지 않음.
+- 원본 백업 설정 변경은 PendingModifiedValues가 비었을 때 지정 필드만 변경. 전체 Terraform apply로 다른 차이를 섞지 않음.
+
+근거
+https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html
+https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_RestoreDBInstanceToPointInTime.html
+https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html

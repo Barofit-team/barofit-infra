@@ -71,21 +71,37 @@ variable "rds_allowed_security_group_ids" {
 }
 
 variable "rds_backup_retention_period" {
-  description = "자동 백업 보관 일수 (AWS 프리티어 계정은 최대 1일, 일반 계정은 0~35일)"
+  description = "운영 자동 백업 보관 일수. 현재 1일 유지; 보관 확대는 비용·계정 제한 확인 후 조정"
   type        = number
   default     = 1
+
+  validation {
+    condition     = var.rds_backup_retention_period >= 1 && var.rds_backup_retention_period <= 35 && floor(var.rds_backup_retention_period) == var.rds_backup_retention_period
+    error_message = "운영 PITR을 보존하도록 자동 백업은 1~35일의 정수로 설정해야 합니다."
+  }
+}
+
+variable "rds_backup_window" {
+  description = "UTC 자동 백업 창. 00:30-01:00 = 서울 09:30-10:00, RDS 08:30~19:00 가동 시간 안에 배치"
+  type        = string
+  default     = "00:30-01:00"
+
+  validation {
+    condition     = can(regex("^[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]$", var.rds_backup_window))
+    error_message = "백업 창은 UTC hh:mm-hh:mm 형식이어야 합니다. 운영 시간 포함 여부는 복구 CI도 확인합니다."
+  }
 }
 
 variable "rds_deletion_protection" {
   description = "RDS 삭제 방지 활성화 여부"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "rds_skip_final_snapshot" {
   description = "RDS 삭제 시 최종 스냅샷 생략 여부 (운영 전환 시 false 권장)"
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "rds_apply_immediately" {

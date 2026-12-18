@@ -75,6 +75,7 @@ resource "aws_db_instance" "main" {
   availability_zone = var.rds_multi_az ? null : var.rds_availability_zone
 
   backup_retention_period   = var.rds_backup_retention_period
+  backup_window             = var.rds_backup_window
   deletion_protection       = var.rds_deletion_protection
   skip_final_snapshot       = var.rds_skip_final_snapshot
   final_snapshot_identifier = var.rds_skip_final_snapshot ? null : "${local.rds_identifier}-final-snapshot"
