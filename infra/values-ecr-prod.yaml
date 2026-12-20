@@ -14,7 +14,7 @@ global:
     enabled: true
     maxConnections: 79
     # PostgreSQL reserved5 + monitoring5 + isolated tests3 + admin/rollout6.
-    reservedConnections: 19
+    reservedConnections: 10
 identity:
   autoscaling:
     maxReplicas: 2
@@ -43,11 +43,12 @@ identity:
       memory: 544Mi
 routine:
   autoscaling:
-    maxReplicas: 3
+    maxReplicas: 2
+    minReplicas: 2
   # Pre-create a bounded half-pool before completion bursts; max pool stays 8.
   config:
-    SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "3"
-    SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "3"
+    SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "2"
+    SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "2"
   canary:
     enabled: true
     replicaCount: 1
