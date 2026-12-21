@@ -42,6 +42,10 @@ identity:
     limits:
       memory: 544Mi
 routine:
+  # 심화 B-1: 롤링 중 용량 유지(Karpenter가 여분 노드를 제공하므로 12-02 슬롯 교착 조건과 다름).
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
   autoscaling:
     maxReplicas: 3
   # Pre-create a bounded half-pool before completion bursts; max pool stays 8.
