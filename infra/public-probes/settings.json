@@ -1,0 +1,12 @@
+{
+  "scrapeInterval": "30s",
+  "scrapeTimeout": "10s",
+  "utcOffsetHours": 9,
+  "businessStartMinute": 510,
+  "businessEndMinute": 1140,
+  "alertStartMinute": 525,
+  "targets": [
+    {"name": "api-catalog", "url": "https://api.barofit.cloud/api/v1/exercises", "module": "api_json", "application": "public-api"},
+    {"name": "grafana-health", "url": "https://grafana.barofit.cloud/api/health", "module": "grafana_json", "application": "grafana"}
+  ]
+}
