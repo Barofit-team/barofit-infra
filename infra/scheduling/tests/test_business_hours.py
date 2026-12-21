@@ -86,7 +86,9 @@ class BusinessHoursTest(unittest.TestCase):
         t = json.loads((ROOT / 'business-hours.template.json').read_text())
         self.assertEqual(t['Parameters']['StartMinSize']['Default'], 2)
         self.assertEqual(t['Parameters']['StartDesiredSize']['Default'], 2)
-        self.assertEqual(t['Resources']['Function']['Properties']['Timeout'], 300)
+        self.assertEqual(t['Resources']['Function']['Properties']['Timeout'], 900)
+        self.assertEqual(t['Resources']['AsyncRetries']['Properties']['MaximumEventAgeInSeconds'], 1800)
+        self.assertEqual(t['Resources']['StopSchedule']['Properties']['Target']['RetryPolicy']['MaximumEventAgeInSeconds'], 1800)
 
     def test_start_is_idempotent_for_already_running_resources(self):
         result = self.at(8, 30, 'start')
@@ -144,12 +146,23 @@ class BusinessHoursTest(unittest.TestCase):
         self.assertEqual(result['karpenter'], {'result': 'unchanged', 'terminated': []})
         self.rds.stop_db_instance.assert_called_once_with(DBInstanceIdentifier='barofit-prod-postgres')
 
+    def test_stop_retry_while_mng_is_updating_still_waits_and_stops_karpenter_and_db(self):
+        self.eks.describe_nodegroup.return_value['nodegroup']['status'] = 'UPDATING'
+        self.eks.describe_nodegroup.return_value['nodegroup']['scalingConfig'].update(minSize=0, desiredSize=0)
+        self.mng_sequence = [['i-mng1'], []]
+        self.karpenter_ids = ['i-karpenter1']
+        result = self.at(19, 15, 'stop')
+        self.assertEqual(result['eks']['result'], 'unchanged')
+        self.assertEqual(self.elapsed, 10)
+        self.ec2.terminate_instances.assert_called_once_with(InstanceIds=['i-karpenter1'])
+        self.rds.stop_db_instance.assert_called_once_with(DBInstanceIdentifier='barofit-prod-postgres')
+
     def test_mng_shutdown_timeout_does_not_terminate_karpenter_or_stop_db(self):
         self.mng_sequence = [['i-mng1']]
         self.karpenter_ids = ['i-karpenter1']
         with self.assertRaisesRegex(RuntimeError, 'MNG timeout'):
             self.at(19, 0, 'stop')
-        self.assertEqual(self.elapsed, 240)
+        self.assertEqual(self.elapsed, 840)
         self.ec2.terminate_instances.assert_not_called()
         self.rds.stop_db_instance.assert_not_called()
 
