@@ -1,9 +1,10 @@
 global:
   accessControl:
     enabled: true
-  # 심화 B-3: 배포 후 검증 게이트(PostSync hook). 시연·캡처 후 false로 되돌린다.
+  # 심화 B-3: 배포 후 검증 게이트(PostSync hook). 2026-12-21 시연·캡처 완료 후 비활성화(테스트 토큰 만료 시 팀 배포마다 실패하는 것 방지).
+  # 다시 켜려면 Secret deploy-gate-token(token 키)과 게이트→카나리 NetworkPolicy를 먼저 준비한다.
   deployGate:
-    enabled: true
+    enabled: false
     p95Ms: 500
   tracing:
     environment: production
