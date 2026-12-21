@@ -2,6 +2,9 @@ rule_files:
 - ../../infra/public-probes/rules/recording.json
 - ../../infra/public-probes/rules/alerts.json
 evaluation_interval: 30s
+group_eval_order:
+- barofit.public_path.recording
+- barofit.public_path.alerts
 fuzzy_compare: true
 tests:
 - name: healthy-samples-and-calendar-coverage
