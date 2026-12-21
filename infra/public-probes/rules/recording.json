@@ -1,0 +1,62 @@
+{
+  "groups": [
+    {
+      "name": "barofit.public_path.recording",
+      "interval": "30s",
+      "rules": [
+        {
+          "record": "barofit:public_probe_business_window",
+          "expr": "(((hour(vector(time() + 32400))*60 + minute(vector(time() + 32400))) >= bool 510) * ((hour(vector(time() + 32400))*60 + minute(vector(time() + 32400))) < bool 1140))"
+        },
+        {
+          "record": "barofit:public_probe_alert_window",
+          "expr": "(((hour(vector(time() + 32400))*60 + minute(vector(time() + 32400))) >= bool 525) * ((hour(vector(time() + 32400))*60 + minute(vector(time() + 32400))) < bool 1140))"
+        },
+        {
+          "record": "barofit:public_probe_expected_samples24h",
+          "expr": "vector(1260)"
+        },
+        {
+          "record": "barofit:public_probe_success_active",
+          "expr": "probe_success{job=\"barofit-public-probes\"} and on() (barofit:public_probe_business_window == 1)"
+        },
+        {
+          "record": "barofit:public_probe_duration_success_active",
+          "expr": "(probe_duration_seconds{job=\"barofit-public-probes\"} and on(target, instance) (probe_success{job=\"barofit-public-probes\"} == 1)) and on() (barofit:public_probe_business_window == 1)"
+        },
+        {
+          "record": "barofit:public_probe_samples24h",
+          "expr": "sum by(target, application) (count_over_time(barofit:public_probe_success_active[24h]))"
+        },
+        {
+          "record": "barofit:public_probe_success_percent24h",
+          "expr": "100 * sum by(target, application) (sum_over_time(barofit:public_probe_success_active[24h])) / barofit:public_probe_samples24h"
+        },
+        {
+          "record": "barofit:public_probe_coverage_percent24h",
+          "expr": "clamp_max(100 * barofit:public_probe_samples24h / scalar(barofit:public_probe_expected_samples24h), 100)"
+        },
+        {
+          "record": "barofit:public_probe_p95_seconds24h",
+          "expr": "max by(target, application) (quantile_over_time(0.95, barofit:public_probe_duration_success_active[24h]))"
+        },
+        {
+          "record": "barofit:public_probe_expected",
+          "expr": "vector(1)",
+          "labels": {
+            "target": "api-catalog",
+            "application": "public-api"
+          }
+        },
+        {
+          "record": "barofit:public_probe_expected",
+          "expr": "vector(1)",
+          "labels": {
+            "target": "grafana-health",
+            "application": "grafana"
+          }
+        }
+      ]
+    }
+  ]
+}

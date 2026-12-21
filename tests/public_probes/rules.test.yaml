@@ -1,0 +1,235 @@
+rule_files:
+- ../../infra/public-probes/rules/recording.json
+- ../../infra/public-probes/rules/alerts.json
+evaluation_interval: 30s
+group_eval_order:
+- barofit.public_path.recording
+- barofit.public_path.alerts
+fuzzy_compare: true
+tests:
+- name: healthy-samples-and-calendar-coverage
+  interval: 30s
+  input_series:
+  - series: probe_success{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: up{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 0.1+0x3000
+  - series: up{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x3000
+  - series: probe_success{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 0.2+0x3000
+  promql_expr_test:
+  - expr: count(ALERTS{alertname="BarofitPublicPathFailed",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 4m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  - expr: count(ALERTS{alertname="BarofitPublicProbeMissing",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 6m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  - expr: scalar(barofit:public_probe_success_percent24h{target="api-catalog"})
+    eval_time: 4m
+    exp_samples:
+    - labels: '{}'
+      value: 100
+  - expr: scalar(barofit:public_probe_expected_samples24h)
+    eval_time: 4m
+    exp_samples:
+    - labels: '{}'
+      value: 1260
+  - expr: scalar(barofit:public_probe_samples24h{target="api-catalog"})
+    eval_time: 4m
+    exp_samples:
+    - labels: '{}'
+      value: 9
+  - expr: scalar(barofit:public_probe_coverage_percent24h{target="api-catalog"})
+    eval_time: 4m
+    exp_samples:
+    - labels: '{}'
+      value: 0.7142857142857143
+- name: failed-target-does-not-mean-failed-exporter
+  interval: 30s
+  input_series:
+  - series: probe_success{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: up{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 0.1+0x3000
+  - series: up{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x3000
+  - series: probe_success{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 0+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 0.2+0x3000
+  promql_expr_test:
+  - expr: count(ALERTS{alertname="BarofitPublicPathFailed",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 2m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  - expr: count(ALERTS{alertname="BarofitPublicPathFailed",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 3m
+    exp_samples:
+    - labels: '{}'
+      value: 1
+  - expr: count(ALERTS{alertname="BarofitPublicProbeScrapeFailed",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 4m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+- name: exporter-down-suppresses-duplicate-missing-alert
+  interval: 30s
+  input_series:
+  - series: probe_success{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: up{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 0.1+0x3000
+  - series: up{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 0+0x3000
+  promql_expr_test:
+  - expr: count(ALERTS{alertname="BarofitPublicProbeScrapeFailed",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 3m
+    exp_samples:
+    - labels: '{}'
+      value: 1
+  - expr: count(ALERTS{alertname="BarofitPublicProbeMissing",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 6m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+- name: no-data-is-not-100-percent-success
+  interval: 30s
+  input_series:
+  - series: probe_success{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: up{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 0.1+0x3000
+  - series: up{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x3000
+  promql_expr_test:
+  - expr: count(ALERTS{alertname="BarofitPublicProbeMissing",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 1
+  - expr: count(barofit:public_probe_success_percent24h{target="api-catalog"}) or
+      vector(0)
+    eval_time: 6m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+- name: failures-count-in-ratio-but-not-fast-failure-latency
+  interval: 30s
+  input_series:
+  - series: probe_success{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: up{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 0.1+0x3000
+  - series: up{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x3000
+  - series: probe_success{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x4 0+0x20
+  - series: probe_duration_seconds{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x4 0.01+0x20
+  promql_expr_test:
+  - expr: scalar(barofit:public_probe_samples24h{target="api-catalog"})
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 11
+  - expr: scalar(barofit:public_probe_success_percent24h{target="api-catalog"})
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 45.45454545454545
+  - expr: scalar(barofit:public_probe_p95_seconds24h{target="api-catalog"})
+    eval_time: 5m
+    exp_samples:
+    - labels: '{}'
+      value: 1
+- name: planned-closed-hours-are-not-paged
+  interval: 30s
+  input_series:
+  - series: probe_success{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: up{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 0.1+0x3000
+  - series: up{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x3000
+  - series: probe_success{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 0+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 0.2+0x3000
+  promql_expr_test:
+  - expr: scalar(barofit:public_probe_business_window)
+    eval_time: 12h
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  - expr: count(ALERTS{alertname="BarofitPublicPathFailed",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 12h
+    exp_samples:
+    - labels: '{}'
+      value: 0
+- name: startup-grace-does-not-hide-measured-failures
+  interval: 30s
+  input_series:
+  - series: probe_success{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: up{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 1+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="grafana-health",application="grafana"}
+    values: 0.1+0x3000
+  - series: up{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 1+0x3000
+  - series: probe_success{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 0+0x3000
+  - series: probe_duration_seconds{job="barofit-public-probes",target="api-catalog",application="public-api"}
+    values: 0.2+0x3000
+  promql_expr_test:
+  - expr: scalar(barofit:public_probe_business_window)
+    eval_time: 23h35m
+    exp_samples:
+    - labels: '{}'
+      value: 1
+  - expr: scalar(barofit:public_probe_alert_window)
+    eval_time: 23h35m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  - expr: count(ALERTS{alertname="BarofitPublicPathFailed",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 23h35m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  - expr: count(ALERTS{alertname="BarofitPublicPathFailed",alertstate="firing",target="api-catalog"})
+      or vector(0)
+    eval_time: 23h50m
+    exp_samples:
+    - labels: '{}'
+      value: 1

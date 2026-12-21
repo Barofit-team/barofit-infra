@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: barofit-public-probes
+  labels:
+    release: {{ .Values.prometheusRelease | quote }}
+spec:
+{{ .Files.Get "rules/recording.json" | fromJson | toYaml | indent 2 }}
+{{- if .Values.alerts.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: barofit-public-probe-alerts
+  labels:
+    release: {{ .Values.prometheusRelease | quote }}
+spec:
+{{ .Files.Get "rules/alerts.json" | fromJson | toYaml | indent 2 }}
+{{- end }}

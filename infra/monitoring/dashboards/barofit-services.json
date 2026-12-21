@@ -8,7 +8,7 @@
     "observability"
   ],
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -31,6 +31,645 @@
         "w": 24,
         "h": 4
       }
+    },
+    {
+      "type": "row",
+      "title": "00 · 공개 HTTPS 경로 — 성공률과 측정 커버리지를 함께 확인",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      },
+      "id": 24
+    },
+    {
+      "title": "공개 경로 현재 상태",
+      "type": "stat",
+      "description": "실제 공개 도메인 경유 결과. up는 exporter 수집 성공이고 probe_success가 대상 경로의 성공이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "probe_success{job=\"barofit-public-probes\"}",
+          "legendFormat": "{{target}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "미관측",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "실패",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "정상",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "api-catalog"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "API · 운동조회"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana-health"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grafana"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "id": 25,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "title": "24h 관측 성공률",
+      "type": "stat",
+      "description": "가동 시간에 관측된 탐침 중 성공 비율. 사용자 요청 성공률/월간 SLA가 아니며 미관측 시간은 별도 커버리지로 확인.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "barofit:public_probe_success_percent24h",
+          "legendFormat": "{{target}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "미관측",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "api-catalog"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "API · 운동조회"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana-health"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grafana"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "id": 26,
+      "gridPos": {
+        "x": 4,
+        "y": 5,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "title": "24h 측정 커버리지",
+      "type": "stat",
+      "description": "08:30~19:00 매일/30초 기준 기대1,260회 대비 실제 샘플 수. 데이터가 없거나 신규 배포 직후면 낮다. 성공률100%만으로 24h 가용성을 주장하지 않는다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "barofit:public_probe_coverage_percent24h",
+          "legendFormat": "{{target}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "미관측",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 95
+              },
+              {
+                "color": "green",
+                "value": 99
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "api-catalog"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "API · 운동조회"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana-health"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grafana"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "id": 27,
+      "gridPos": {
+        "x": 8,
+        "y": 5,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "title": "24h 관측 샘플 수",
+      "type": "stat",
+      "description": "대상별 실제 수집 샘플. 기대1,260회/24h. source 수집 공백은 성공으로 채우지 않는다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "barofit:public_probe_samples24h",
+          "legendFormat": "{{target}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "미관측",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "api-catalog"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "API · 운동조회"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana-health"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grafana"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "id": 28,
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "title": "24h 성공 탐침 p95",
+      "type": "stat",
+      "description": "성공한 저속 탐침의 client-side duration p95. 빠른 실패를 제외하며 실제 사용자 HTTP p95/부하테스트 수치와 다르다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "barofit:public_probe_p95_seconds24h",
+          "legendFormat": "{{target}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "미관측",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "api-catalog"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "API · 운동조회"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana-health"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grafana"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "id": 29,
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "title": "HTTPS 인증서 잔여",
+      "type": "stat",
+      "description": "실제 TLS 연결에서 확인한 인증서 만료 시점. ACM 자동 갱신·DNS 검증·ALB 연결을 확인한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(probe_ssl_earliest_cert_expiry{job=\"barofit-public-probes\"} - time()) / 86400",
+          "legendFormat": "{{target}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d",
+          "noValue": "미관측",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 14
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "api-catalog"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "API · 운동조회"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana-health"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grafana"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "id": 30,
+      "gridPos": {
+        "x": 20,
+        "y": 5,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "type": "text",
+      "title": "지표 해석과 범위",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "이 영역은 namespace/deployment 필터와 독립적인 공개 도메인 점검입니다. **EKS 내부 → 공개 DNS/TLS/ALB → API·DB 읽기** 경로이며, AWS/EKS 전체 장애를 독립적으로 감지하는 외부 관측소는 아닙니다. 성공률과 측정 커버리지를 같이 보세요. 예정 정지 시간은 SLI·알림에서 제외하고, 기동 유예 15분은 알림에만 적용합니다. 새 탐침 배포 첫 24시간의 낮은 커버리지는 자연스럽습니다."
+      },
+      "id": 31
+    },
+    {
+      "type": "timeseries",
+      "title": "공개 경로 성공·실패 이력",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 7
+      },
+      "description": "운영 사용자 부하가 아니라 대상별 30초 저속 점검. 미관측 구간을 이어 붙이지 않는다.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "probe_success{job=\"barofit-public-probes\"}",
+          "legendFormat": "{{target}} / {{phase}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "spanNulls": false,
+            "showPoints": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 32
+    },
+    {
+      "type": "timeseries",
+      "title": "DNS·연결·TLS·응답 단계 지연",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 7
+      },
+      "description": "운영 사용자 부하가 아니라 대상별 30초 저속 점검. 미관측 구간을 이어 붙이지 않는다.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "probe_http_duration_seconds{job=\"barofit-public-probes\"}",
+          "legendFormat": "{{target}} / {{phase}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "spanNulls": false,
+            "showPoints": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 33
     },
     {
       "title": "배포 Ready / 목표",
@@ -81,7 +720,7 @@
       "id": 2,
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 20,
         "w": 4,
         "h": 5
       }
@@ -135,7 +774,7 @@
       "id": 3,
       "gridPos": {
         "x": 4,
-        "y": 4,
+        "y": 20,
         "w": 4,
         "h": 5
       }
@@ -189,7 +828,7 @@
       "id": 4,
       "gridPos": {
         "x": 8,
-        "y": 4,
+        "y": 20,
         "w": 4,
         "h": 5
       }
@@ -243,7 +882,7 @@
       "id": 5,
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 20,
         "w": 4,
         "h": 5
       }
@@ -297,7 +936,7 @@
       "id": 6,
       "gridPos": {
         "x": 16,
-        "y": 4,
+        "y": 20,
         "w": 4,
         "h": 5
       }
@@ -351,7 +990,7 @@
       "id": 7,
       "gridPos": {
         "x": 20,
-        "y": 4,
+        "y": 20,
         "w": 4,
         "h": 5
       }
@@ -364,7 +1003,7 @@
       "id": 8,
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 25,
         "w": 24,
         "h": 1
       }
@@ -419,7 +1058,7 @@
       "id": 9,
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 26,
         "w": 12,
         "h": 8
       }
@@ -474,7 +1113,7 @@
       "id": 10,
       "gridPos": {
         "x": 12,
-        "y": 10,
+        "y": 26,
         "w": 12,
         "h": 8
       }
@@ -540,7 +1179,7 @@
       "id": 11,
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 34,
         "w": 12,
         "h": 8
       }
@@ -599,7 +1238,7 @@
       "id": 12,
       "gridPos": {
         "x": 12,
-        "y": 18,
+        "y": 34,
         "w": 12,
         "h": 8
       }
@@ -612,7 +1251,7 @@
       "id": 13,
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 42,
         "w": 24,
         "h": 1
       }
@@ -667,7 +1306,7 @@
       "id": 14,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 43,
         "w": 12,
         "h": 8
       }
@@ -726,7 +1365,7 @@
       "id": 15,
       "gridPos": {
         "x": 12,
-        "y": 27,
+        "y": 43,
         "w": 12,
         "h": 8
       }
@@ -785,7 +1424,7 @@
       "id": 16,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 51,
         "w": 12,
         "h": 8
       }
@@ -840,7 +1479,7 @@
       "id": 17,
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 51,
         "w": 12,
         "h": 8
       }
@@ -853,7 +1492,7 @@
       "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 59,
         "w": 24,
         "h": 1
       }
@@ -908,7 +1547,7 @@
       "id": 19,
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 60,
         "w": 12,
         "h": 8
       }
@@ -963,7 +1602,7 @@
       "id": 20,
       "gridPos": {
         "x": 12,
-        "y": 44,
+        "y": 60,
         "w": 12,
         "h": 8
       }
@@ -1018,7 +1657,7 @@
       "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 52,
+        "y": 68,
         "w": 12,
         "h": 8
       }
@@ -1073,7 +1712,7 @@
       "id": 22,
       "gridPos": {
         "x": 12,
-        "y": 52,
+        "y": 68,
         "w": 12,
         "h": 8
       }
@@ -1089,7 +1728,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 60,
+        "y": 76,
         "w": 24,
         "h": 9
       },
