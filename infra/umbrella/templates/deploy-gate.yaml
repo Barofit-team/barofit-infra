@@ -1,0 +1,129 @@
+{{- /*
+배포 후 검증 게이트 (심화 B-3). ArgoCD 동기화 직후(PostSync) 클러스터 안 k6 Job이 routine 카나리에
+고정 개수 합성 요청을 보내고 Prometheus(5xx·401)·Loki(ERROR)를 함께 판정한다. 실패하면 hook이 실패해
+sync가 Failed로 표시되고(승격 차단), 아래 PrometheusRule이 Discord로 알린다. 자동 롤백은 하지 않는다.
+테스트 토큰은 Git에 두지 않고 Secret deploy-gate-token(token 키)을 수동으로 만든다.
+*/ -}}
+{{- $gate := (.Values.global | default dict).deployGate | default dict -}}
+{{- if $gate.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: deploy-gate-script
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: barofit
+    app.kubernetes.io/name: deploy-gate
+data:
+  gate.js: |-
+{{ .Files.Get "files/deploy-gate.js" | indent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deploy-gate-to-routine-canary
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: barofit
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: routine-service-canary
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: deploy-gate
+      ports:
+        - port: 8080
+          protocol: TCP
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: deploy-gate-routine
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: barofit
+    app.kubernetes.io/name: deploy-gate
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: barofit
+        app.kubernetes.io/name: deploy-gate
+    spec:
+      restartPolicy: Never
+      {{- with (.Values.global.nodeSelector) }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: k6
+          image: {{ $gate.image | default "grafana/k6:2.2.0@sha256:9bd01d6941fca969cb61bb57d2da5ee9b385fe2aa8881df3798c196564d6ace6" }}
+          args: ["run", "--quiet", "/scripts/gate.js"]
+          env:
+            - name: ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: deploy-gate-token
+                  key: token
+                  optional: true
+            - name: P95_MS
+              value: {{ $gate.p95Ms | default 500 | quote }}
+            - name: ITERATIONS
+              value: "40"
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: scripts
+          configMap:
+            name: deploy-gate-script
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: barofit-deploy-gate
+  namespace: {{ .Release.Namespace }}
+  labels:
+    release: monitoring
+    app.kubernetes.io/part-of: barofit
+spec:
+  groups:
+    - name: barofit-deploy-gate
+      rules:
+        - alert: BarofitDeployGateFailed
+          expr: max(kube_job_status_failed{namespace="{{ .Release.Namespace }}", job_name="deploy-gate-routine"}) > 0
+          labels:
+            severity: warning
+            team: barofit
+          annotations:
+            summary: "배포 후 검증 게이트 실패 — routine 카나리 승격 차단"
+            description: "PostSync 게이트가 카나리에서 오류·지연을 감지했습니다. 카나리를 stable로 승격하지 마세요. Job 로그: kubectl logs -n {{ .Release.Namespace }} job/deploy-gate-routine"
+            observed_value: "{{ "{{" }} $value {{ "}}" }}"
+            dashboard_url: "https://grafana.barofit.cloud/d/barofit-services"
+{{- end }}
