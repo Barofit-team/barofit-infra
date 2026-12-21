@@ -1,6 +1,10 @@
 global:
   accessControl:
     enabled: true
+  # 심화 B-3: 배포 후 검증 게이트(PostSync hook). 시연·캡처 후 false로 되돌린다.
+  deployGate:
+    enabled: true
+    p95Ms: 500
   tracing:
     environment: production
     enabled: true
