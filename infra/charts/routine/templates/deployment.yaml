@@ -18,8 +18,8 @@ spec:
   # 만들지 않고 구버전을 먼저 내린 뒤 그 자리에 신버전을 올려, steady-state 슬롯 예산을 넘지 않게 함.
   strategy:
     rollingUpdate:
-      maxSurge: {{ .Values.rollingUpdate.maxSurge | default 0 }}
-      maxUnavailable: {{ .Values.rollingUpdate.maxUnavailable | default 0 }}
+      maxSurge: 0
+      maxUnavailable: 1
     type: RollingUpdate
   selector:
     matchLabels:
