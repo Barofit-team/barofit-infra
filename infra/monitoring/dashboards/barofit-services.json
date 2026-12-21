@@ -8,7 +8,7 @@
     "observability"
   ],
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -487,7 +487,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "d",
+          "unit": "suffix: 일",
           "noValue": "미관측",
           "thresholds": {
             "mode": "absolute",
@@ -589,7 +589,7 @@
         {
           "refId": "A",
           "expr": "probe_success{job=\"barofit-public-probes\"}",
-          "legendFormat": "{{target}} / {{phase}}",
+          "legendFormat": "{{target}}",
           "range": true
         }
       ],
@@ -601,7 +601,9 @@
             "lineInterpolation": "linear",
             "spanNulls": false,
             "showPoints": "auto"
-          }
+          },
+          "min": 0,
+          "max": 1.1
         },
         "overrides": []
       },

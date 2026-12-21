@@ -18,7 +18,7 @@ Pod Ready·JVM up·DB exporter는 내부 구성요소의 상태다. DNS/TLS/ALB�
 2. 자체 HTTP 검사 프로그램
    장점: JSON schema/로그인/업무 흐름 전체 검증 가능.
    현재 미선택: TLS·DNS·timeout·인증정보·스케줄·지표 유지보수 비용.
-   한계: 현재 본문 regex는 얕은 점검이다. JSON 전체 정확성·운동 완료 등 사용자 여정을 검증하지 않는다.
+   한계: 현재 본문 regex는 얕은 점검이다. JSON 전체 정확성·운동 완료 등 사용자 여정을 검증하지 않는다. 응답 캐시가 있다면 이 공개 조회만으로 DB 실시간 연결을 보장하지 않는다.
 3. 모든 서비스에 Service Mesh 추가
    장점: 서비스 간 세밀한 지표·정책.
    현재 미선택: Pod별 자원·운영 복잡도 증가, 공개 DNS/TLS의 대체가 아님. 기존 제한적인 Istio 구성을 확대하지 않는다.
@@ -60,3 +60,6 @@ helm upgrade --install barofit-public-probes infra/public-probes -n monitoring -
 https://github.com/prometheus/blackbox_exporter/tree/v0.30.0
 https://github.com/prometheus/blackbox_exporter/blob/v0.30.0/CONFIGURATION.md
 https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/
+
+추가 운영 범위
+이 작은 별도 Helm release는 이번에 수동 적용한 것이다. 기존 애플리케이션 GitOps와는 구분하며 새 chart의 자동 동기화까지 구현했다고 주장하지 않는다.
