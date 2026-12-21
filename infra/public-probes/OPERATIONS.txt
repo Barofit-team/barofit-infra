@@ -1,0 +1,62 @@
+공개 경로 관측 보완 — 선택 이유, 대안, 트레이드오프
+
+해결할 문제
+Pod Ready·JVM up·DB exporter는 내부 구성요소의 상태다. DNS/TLS/ALB·응답 본문 문제가 있으면 이 지표가 정상이어도 사용자의 공개 경로가 실패할 수 있다. 동시에 '수집이 없음'을 정상으로 채우면 가용성이 과장된다.
+
+선택: Prometheus Blackbox Exporter v0.30.0
+- 기존 Prometheus/Grafana에 재사용 가능한 표준 probe_success·phase latency·TLS expiry를 제공한다.
+- 별도 SaaS·추가 저장소·AWS 접근 역할·API 비밀번호 없이 공식 digest 이미지1개로 구성한다.
+- 30초마다 API의 공개 운동 조회(유료 AI 호출/사용자 데이터 쓰기 없음)와 Grafana /api/health를 확인한다.
+- HTTP200, TLS 검증, 리다이렉트 금지, 얕은 본문 조건을 함께 검사한다. exporter HTTP200/up=1과 target probe_success=0을 구분한다.
+- Config·이미지 버전을 고정하고 공식 바이너리 SHA256으로 검증한다. 공식 체크섬은 무결성 확인이며 독립적인 서명/배포자 신원 보장을 주장하지 않는다.
+
+대안과 선택하지 않은 이유
+1. CloudWatch Synthetics/외부 관측 서비스
+   장점: EKS 전체 장애와 독립된 관측, 브라우저 여정까지 가능.
+   현재 미선택: 추가 비용·권한·별도 운영 경로. 이번에는 기존 관측 스택 안에서 작게 보완.
+   핵심 한계: 이번 probe는 EKS 내부 → 공개 도메인이다. EKS/Prometheus가 함께 죽으면 알림도 멈출 수 있어 독립 관측소가 후속 과제다.
+2. 자체 HTTP 검사 프로그램
+   장점: JSON schema/로그인/업무 흐름 전체 검증 가능.
+   현재 미선택: TLS·DNS·timeout·인증정보·스케줄·지표 유지보수 비용.
+   한계: 현재 본문 regex는 얕은 점검이다. JSON 전체 정확성·운동 완료 등 사용자 여정을 검증하지 않는다.
+3. 모든 서비스에 Service Mesh 추가
+   장점: 서비스 간 세밀한 지표·정책.
+   현재 미선택: Pod별 자원·운영 복잡도 증가, 공개 DNS/TLS의 대체가 아님. 기존 제한적인 Istio 구성을 확대하지 않는다.
+
+측정 정의
+- 관측 성공률: 가동 시간에 실제 관측한 성공 수 / 관측 수 ×100.
+- 측정 커버리지: 실제 샘플 / 고정 일일 가동 일정의 기대 샘플 ×100.
+- 매일08:30~19:00,30초 기준 기대1,260회/target/24h. exporter/Prometheus가 꺼진 시간도 분모에서 사라지지 않는다.
+- 성공률100%라도 커버리지1%면 '관측한1%가 성공'이라는 뜻이다. 24시간 무장애/SLA99.9%로 표현하지 않는다.
+- 신규 배포 후 첫24h의 낮은 커버리지는 정상이다. 샘플 기반 지표로 ±1개 경계·scrape jitter가 있을 수 있고, 연속 시간 가용성을 직접 측정한 것이 아니다.
+- 성공한 probe만 duration p95에 포함해 빠른 실패가 지연을 좋아 보이게 만들지 않는다. 실제 사용자 HTTP p95·부하테스트 수치와 구분한다.
+- 매일 동일한 시간표라는 가정이다. 주말/휴일/시간표가 바뀌면 settings·생성 규칙·테스트를 함께 수정한다.
+- 예정 정지 시간은 SLI와 알림에서 제외한다. 알림만08:45부터, 지표는08:30부터여서 기동 실패 샘플을 숨기지 않는다.
+- exporter가 영업외에도 살아 있으면 HTTP probe 자체는 계속 실행될 수 있다. 이 경우 SLI·알림만 제외되며, 현재 EKS 일일 정지 스케줄이 통상 Pod도 정지시킨다.
+
+부하·가용성·보안 선택
+- 30초는 API2요청/분, Grafana2요청/분이라는 설정상 호출량. 5초 대안 대비 호출 횟수는 계산상1/6, 대신 탐지 관측이 최대30초 늦어진다.
+- 실제 알림은3분 지속 + scrape/evaluation 지연이 추가된다. probe 8초 timeout을 MTTR/알림 MTTD로 쓰지 않는다.
+- 단일 exporter, rolling maxSurge0. 복제본 중복 scrape를 피하고 가볍게 시작하지만 자체 HA는 아니다. 교체 시 관측 공백을 커버리지에 드러낸다.
+- API 토큰 자동 mount 중지, root filesystem 읽기 전용, 비루트, capabilities 전부 제거.
+- Service는 ClusterIP, ingress는 같은 namespace Prometheus만. egress는 DNS와 public443만, 사설망·link-local·IMDS 경로 제외.
+- target이 제한된 저장 데이터이며 임의 요청을 외부에 노출하지 않는다. operator 포트포워딩은 신뢰된 관리 권한이다.
+- 요청 응답 본문·사용자 ID·토큰을 Prometheus label로 저장하지 않는다.
+
+검증
+- 공식 바이너리로 로컬 HTTPS 정상2개 + HTTP500/본문오류/신뢰되지 않은 TLS/HTTP로 downgrade/DNS 실패/8초 timeout의 총8개 판정.
+- 실제 운영 장애·허위 Discord 알림을 만들지 않는다.
+- promtool: 정상·대상 실패·exporter 실패·데이터 부재·오류와 지연 분리·예정정지·기동유예7개 시나리오.
+- CI에서 parser·공식 바이너리 무결성·Helm·기존 대시보드4개 유지·rule 일치 검증.
+
+적용/복구
+helm upgrade --install barofit-public-probes infra/public-probes -n monitoring --set alerts.enabled=false
+- Prometheus가2개 target을 수집하고 probe_success=1·TLS 잔여일·규칙 오류0임을 확인한다.
+- 실제 경로를 고장내지 않고 alerts.enabled=true로 전환한다.
+- 기존 barofit-services UID에 패널만 추가, 대시보드 수4개 유지. 모니터링 전체 Helm upgrade로 다른 PVC·리소스를 바꾸지 않는다.
+- 원복은 이 release만 uninstall, 기존 dashboard JSON 복구. 기존 Prometheus/로그/트레이싱을 제거하지 않는다.
+
+근거
+https://github.com/prometheus/blackbox_exporter/tree/v0.30.0
+https://github.com/prometheus/blackbox_exporter/blob/v0.30.0/CONFIGURATION.md
+https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/

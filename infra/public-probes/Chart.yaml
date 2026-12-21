@@ -1,0 +1,5 @@
+apiVersion: v2
+name: barofit-public-probes
+description: Public HTTPS path SLIs with explicit sample coverage and operating hours
+type: application
+version: 0.1.0

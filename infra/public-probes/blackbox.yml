@@ -1,0 +1,29 @@
+modules:
+  api_json:
+    prober: http
+    timeout: 8s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      follow_redirects: false
+      fail_if_not_ssl: true
+      headers: {Accept: application/json}
+      body_size_limit: 1MB
+      fail_if_body_not_matches_regexp: ['"id"\s*:']
+      tls_config: {insecure_skip_verify: false}
+  grafana_json:
+    prober: http
+    timeout: 8s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      follow_redirects: false
+      fail_if_not_ssl: true
+      headers: {Accept: application/json}
+      body_size_limit: 1MB
+      fail_if_body_not_matches_regexp: ['"database"\s*:\s*"ok"']
+      tls_config: {insecure_skip_verify: false}

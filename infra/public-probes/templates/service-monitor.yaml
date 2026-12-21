@@ -1,0 +1,30 @@
+{{- $settings := .Files.Get "settings.json" | fromJson }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: barofit-public-probes
+  labels:
+    release: {{ .Values.prometheusRelease | quote }}
+spec:
+  jobLabel: app.kubernetes.io/name
+  selector:
+    matchLabels: {app.kubernetes.io/name: barofit-public-probes}
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace | quote }}]
+  endpoints:
+    {{- range $settings.targets }}
+    - port: http
+      path: /probe
+      interval: {{ $settings.scrapeInterval }}
+      scrapeTimeout: {{ $settings.scrapeTimeout }}
+      params:
+        module: [{{ .module | quote }}]
+        target: [{{ .url | quote }}]
+      relabelings:
+        - {targetLabel: instance, replacement: {{ .url | quote }}}
+        - {targetLabel: target, replacement: {{ .name | quote }}}
+        - {targetLabel: application, replacement: {{ .application | quote }}}
+      metricRelabelings:
+        - {action: keep, sourceLabels: [__name__], regex: 'probe_.*'}
+        - {action: labeldrop, regex: 'pod|container|endpoint|service'}
+    {{- end }}
